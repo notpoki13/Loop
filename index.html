@@ -169,5 +169,34 @@
 
   <div id="toast" class="toast"></div>
   <script src="script.js"></script>
+  <button id="loopBotsButton" class="loop-bots-button">
+  Bots
+</button>
+
+<div id="loopBotsPanel" class="loop-bots-panel hidden">
+  <div class="loop-bots-header">
+    <div>
+      <h2>Loop Bots</h2>
+      <small>Automated accounts</small>
+    </div>
+    <button id="loopBotsClose">×</button>
+  </div>
+
+  <div class="loop-bots-list" id="loopBotsList">
+    <button data-bot="byte">Byte <span>BOT</span></button>
+    <button data-bot="zara">Zara <span>BOT</span></button>
+    <button data-bot="glitch">Glitch <span>BOT</span></button>
+  </div>
+
+  <div id="loopBotChat" class="loop-bot-chat">
+    <div id="loopBotMessages">
+      <p class="bot-empty">Choose a bot to start chatting.</p>
+    </div>
+    <form id="loopBotForm">
+      <input id="loopBotInput" placeholder="Message the bot..." autocomplete="off">
+      <button type="submit">Send</button>
+    </form>
+  </div>
+</div>
 </body>
 </html>
