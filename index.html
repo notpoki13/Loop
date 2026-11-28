@@ -3,114 +3,160 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090b10">
-  <meta name="description" content="Loop. Your world. Your loop.">
-  <title>Loop 1.0</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101110">
+  <title>Loop - Your world. Your loop.</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="#" data-page="home"><span class="brand-mark">l</span>loop</a>
-    <button class="nav-item active" data-page="home"><span>⌂</span>Home</button>
-    <button class="nav-item" data-page="explore"><span>⌕</span>Explore</button>
-    <button class="nav-item" data-page="following"><span>◎</span>Following</button>
-    <button class="nav-item" data-page="saved"><span>▣</span>Saved</button>
-    <button class="nav-item" data-page="notifications"><span>♧</span>Notifications <i id="notificationDot"></i></button>
-    <button class="nav-item" data-page="profile"><span>◉</span>My profile</button>
-    <button class="nav-item admin-nav" data-page="admin" id="adminNav" hidden><span>◆</span>Admin Dashboard</button>
-    <button class="create-button" id="openComposer">＋ Create post</button>
-    <div class="sidebar-bottom">
-      <div class="local-note"><span class="status-dot"></span> Local demo mode</div>
-      <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
-      <button class="nav-item" id="aboutButton"><span>ⓘ</span>About Loop</button>
-      <div class="mini-user" id="sidebarUser"></div>
-    </div>
-  </aside>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="logo" href="#" data-page="home">loop<span>.</span></a>
 
-  <main class="main-content">
-    <header class="mobile-header">
-      <a class="brand" href="#" data-page="home"><span class="brand-mark">l</span>loop</a>
-      <button class="icon-button" data-page="notifications">♧</button>
-    </header>
-    <div class="topbar">
-      <div><div class="eyebrow" id="pageEyebrow">YOUR DAILY FEED</div><h1 id="pageTitle">Home</h1></div>
-      <div class="top-actions">
-        <label class="search-box"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search Loop..."><kbd>/</kbd></label>
-        <button class="avatar-button" id="topAvatar">?</button>
+      <nav>
+        <button data-page="home">⌂ <span>Home</span></button>
+        <button data-page="explore">⌕ <span>Explore</span></button>
+        <button data-page="following">♡ <span>Following</span></button>
+        <button data-page="saved">▣ <span>Saved</span></button>
+        <button data-page="notifications">♧ <span>Notifications</span></button>
+        <button data-page="profile">◎ <span>My Profile</span></button>
+        <button data-page="admin" id="adminNav" hidden>⚙ <span>Admin Dashboard</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button data-page="settings">⚙ <span>Settings</span></button>
+        <button id="profileButton">Sign in</button>
       </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-logo">loop<span>.</span></div>
+        <input id="searchInput" placeholder="Search Loop..." autocomplete="off">
+        <button id="openAuth" class="small-button">Sign in</button>
+      </header>
+
+      <section id="page-home" class="page">
+        <h1>Your world. Your loop.</h1>
+        <p class="muted">See what's happening around Loop.</p>
+
+        <div class="composer">
+          <textarea id="postText" maxlength="1000" placeholder="What's happening?"></textarea>
+          <div class="composer-bottom">
+            <label class="upload-label">＋ Photo <input id="postImage" type="file" accept="image/*" hidden></label>
+            <button id="publishPost" class="primary">Post</button>
+          </div>
+          <p id="uploadName" class="muted"></p>
+        </div>
+
+        <div id="feed"></div>
+      </section>
+
+      <section id="page-explore" class="page" hidden>
+        <h1>Explore</h1>
+        <p class="muted">Discover people and posts.</p>
+        <div id="exploreFeed"></div>
+      </section>
+
+      <section id="page-following" class="page" hidden>
+        <h1>Following</h1>
+        <div id="followingFeed"></div>
+      </section>
+
+      <section id="page-saved" class="page" hidden>
+        <h1>Saved posts</h1>
+        <div id="savedFeed"></div>
+      </section>
+
+      <section id="page-notifications" class="page" hidden>
+        <h1>Notifications</h1>
+        <div id="notificationsList"></div>
+      </section>
+
+      <section id="page-profile" class="page" hidden>
+        <div id="profileContent"></div>
+      </section>
+
+      <section id="page-settings" class="page" hidden>
+        <h1>Settings</h1>
+        <div class="panel">
+          <h3>Account</h3>
+          <button id="editProfile">Edit profile</button>
+          <button id="switchProfile">Switch local profile</button>
+          <button id="exportData">Export backup</button>
+          <label class="upload-label">Import backup <input id="importData" type="file" accept=".json" hidden></label>
+          <button id="logoutButton" class="danger">Log out</button>
+        </div>
+        <div class="panel">
+          <h3>About Loop</h3>
+          <p class="muted">Loop 1.0 · Your world. Your loop.</p>
+          <p class="muted">This GitHub Pages edition stores data locally in your browser.</p>
+        </div>
+      </section>
+
+      <section id="page-admin" class="page" hidden>
+        <h1>Admin Dashboard</h1>
+        <p class="muted">Loop administration</p>
+        <div class="stats">
+          <div class="stat"><strong id="statUsers">0</strong><span>Accounts</span></div>
+          <div class="stat"><strong id="statPosts">0</strong><span>Posts</span></div>
+          <div class="stat"><strong id="statReports">0</strong><span>Reports</span></div>
+        </div>
+        <div class="panel">
+          <h2>Account management</h2>
+          <div id="adminUsers"></div>
+        </div>
+        <div class="panel">
+          <h2>Reported posts</h2>
+          <div id="adminReports"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mobile-nav">
+    <button data-page="home">⌂</button>
+    <button data-page="explore">⌕</button>
+    <button data-page="following">♡</button>
+    <button data-page="notifications">♧</button>
+    <button data-page="profile">◎</button>
+  </nav>
+
+  <div class="modal" id="authModal">
+    <div class="modal-card">
+      <button class="close" data-close="authModal">×</button>
+      <h2>Welcome to Loop</h2>
+      <p class="muted">Create a local profile or switch profiles.</p>
+      <input id="authUsername" placeholder="Username" maxlength="20">
+      <input id="authDisplay" placeholder="Display name" maxlength="40">
+      <button id="createAccount" class="primary full">Create / Switch profile</button>
+      <div class="divider"></div>
+      <button id="adminLoginButton" class="full">Continue as @loop Admin</button>
+      <p class="tiny muted">Local demo only. There is no secure password login.</p>
     </div>
-    <section class="content-area">
-      <div class="feed-column"><div id="pageContent"></div></div>
-      <aside class="right-column">
-        <section class="side-card"><div class="card-heading">Trending on Loop</div><div id="trendingList"></div></section>
-        <section class="side-card"><div class="card-heading">Who to follow</div><div id="suggestedUsers"></div></section>
-        <section class="footer-note"><span>Loop 1.0</span> · About · Community rules · Privacy<br>Made for sharing. Built with care.</section>
-      </aside>
-    </section>
-  </main>
-</div>
+  </div>
 
-<nav class="mobile-nav">
-  <button class="active" data-page="home"><span>⌂</span><small>Home</small></button>
-  <button data-page="explore"><span>⌕</span><small>Explore</small></button>
-  <button id="mobileCreate"><span class="mobile-plus">＋</span><small>Create</small></button>
-  <button data-page="notifications"><span>♧</span><small>Alerts</small></button>
-  <button data-page="profile"><span>◉</span><small>Profile</small></button>
-</nav>
+  <div class="modal" id="editModal">
+    <div class="modal-card">
+      <button class="close" data-close="editModal">×</button>
+      <h2>Edit profile</h2>
+      <input id="editDisplay" placeholder="Display name" maxlength="40">
+      <textarea id="editBio" placeholder="Your bio" maxlength="160"></textarea>
+      <button id="saveProfile" class="primary full">Save changes</button>
+    </div>
+  </div>
 
-<div class="modal-backdrop" id="composerModal">
-  <section class="modal">
-    <div class="modal-header"><div><div class="eyebrow">MAKE SOMETHING</div><h2>Create a post</h2></div><button class="close-button" data-close="composerModal">×</button></div>
-    <form id="postForm">
-      <textarea id="postText" maxlength="1000" placeholder="What's happening in your loop?"></textarea>
-      <div id="uploadPreview" class="upload-preview"></div>
-      <div class="composer-tools"><label class="tool-button">▧ Add image<input type="file" id="postImage" accept="image/*" hidden></label><span id="charCount">0 / 1000</span></div>
-      <button class="primary-button full" type="submit">Publish post</button>
-      <p class="small-muted">Posts are stored in this browser only.</p>
-    </form>
-  </section>
-</div>
+  <div class="modal" id="commentsModal">
+    <div class="modal-card">
+      <button class="close" data-close="commentsModal">×</button>
+      <h2>Comments</h2>
+      <div id="commentsList"></div>
+      <input id="commentInput" placeholder="Write a comment..." maxlength="300">
+      <button id="sendComment" class="primary full">Comment</button>
+    </div>
+  </div>
 
-<div class="modal-backdrop" id="authModal">
-  <section class="modal small-modal">
-    <div class="modal-header"><div><div class="eyebrow">WELCOME TO LOOP</div><h2>Your local profile</h2></div><button class="close-button" data-close="authModal">×</button></div>
-    <p class="muted">Create a profile stored in this browser.</p>
-    <button class="admin-login-button" id="adminLoginButton">◆ Continue as @loop Admin</button>
-    <div class="separator">OR CREATE A PROFILE</div>
-    <form id="authForm">
-      <label class="field-label">Display name</label><input class="field" id="authName" maxlength="30" placeholder="Your display name" required>
-      <label class="field-label">Username</label><input class="field" id="authUsername" maxlength="20" placeholder="yourusername" required>
-      <button class="primary-button full" type="submit">Create profile</button>
-    </form>
-  </section>
-</div>
-
-<div class="modal-backdrop" id="editModal">
-  <section class="modal small-modal">
-    <div class="modal-header"><div><div class="eyebrow">MAKE IT YOURS</div><h2>Edit profile</h2></div><button class="close-button" data-close="editModal">×</button></div>
-    <form id="editForm">
-      <label class="field-label">Display name</label><input class="field" id="editName" maxlength="30" required>
-      <label class="field-label">Username</label><input class="field" id="editUsername" maxlength="20" required>
-      <label class="field-label">Bio</label><textarea class="field" id="editBio" maxlength="160"></textarea>
-      <label class="field-label">Avatar image</label><input class="field file-field" id="editAvatar" type="file" accept="image/*">
-      <button class="primary-button full" type="submit">Save changes</button>
-    </form>
-  </section>
-</div>
-
-<div class="modal-backdrop" id="commentsModal">
-  <section class="modal">
-    <div class="modal-header"><div><div class="eyebrow">THE CONVERSATION</div><h2>Comments</h2></div><button class="close-button" data-close="commentsModal">×</button></div>
-    <div id="commentsList" class="comments-list"></div>
-    <form id="commentForm" class="comment-form"><input id="commentInput" class="field" maxlength="300" placeholder="Write a comment..." required><button class="primary-button">Send</button></form>
-  </section>
-</div>
-
-<div class="toast-container" id="toastContainer"></div>
-<script src="script.js"></script>
+  <div id="toast" class="toast"></div>
+  <script src="script.js"></script>
 </body>
 </html>
