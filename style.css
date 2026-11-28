@@ -21,9 +21,13 @@ body {
 
 button, input, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--green2);
+  outline-offset: 3px;
+}
 
 .topbar {
-  height: 68px;
+  height: 66px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,11 +48,11 @@ button { cursor: pointer; color: inherit; }
 }
 
 .logo span { color: var(--green2); }
-.top-actions { display: flex; align-items: center; gap: 15px; }
+.top-actions { display: flex; align-items: center; gap: 14px; }
 
 .icon-btn {
-  background: transparent;
   border: 0;
+  background: transparent;
   font-size: 24px;
 }
 
@@ -63,38 +67,51 @@ main {
 
 .sidebar {
   position: sticky;
-  top: 95px;
+  top: 90px;
   height: max-content;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .sidebar button {
   border: 0;
   background: transparent;
-  padding: 14px;
-  border-radius: 12px;
+  padding: 13px;
+  border-radius: 11px;
   text-align: left;
   color: #c1c2ca;
 }
 
-.sidebar button:hover { background: var(--panel2); color: white; }
+.sidebar button:hover,
+.sidebar button:focus-visible {
+  background: var(--panel2);
+  color: white;
+}
 
-.sidebar .create-btn, .primary {
+.sidebar .create-btn,
+.primary {
   background: var(--green);
   color: white;
   border: 0;
   border-radius: 10px;
-  padding: 13px 18px;
+  padding: 12px 17px;
   font-weight: 750;
 }
 
-.content { min-width: 0; max-width: 680px; width: 100%; }
-.page-heading h1 { margin: 0; font-size: 29px; }
-.page-heading p, .muted { color: var(--muted); }
+.primary:hover, .create-btn:hover { background: #099e53; }
 
-.search-area { margin: 24px 0; }
+.content {
+  min-width: 0;
+  max-width: 680px;
+  width: 100%;
+}
+
+.page-heading h1 { margin: 0; font-size: 29px; }
+.page-heading p { color: var(--muted); margin-top: 7px; }
+
+.search-area { margin: 22px 0; }
+
 input, textarea {
   width: 100%;
   background: var(--panel);
@@ -102,9 +119,10 @@ input, textarea {
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 13px;
+  margin: 5px 0;
   outline: none;
-  margin: 6px 0;
 }
+
 input:focus, textarea:focus { border-color: var(--green2); }
 textarea { min-height: 100px; resize: vertical; }
 
@@ -112,8 +130,9 @@ textarea { min-height: 100px; resize: vertical; }
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 17px;
-  margin-bottom: 20px;
+  padding: 16px;
+  margin-bottom: 18px;
+  overflow: hidden;
 }
 
 .post-header, .profile-header {
@@ -125,6 +144,7 @@ textarea { min-height: 100px; resize: vertical; }
 .avatar {
   width: 42px;
   height: 42px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #30343b;
   border: 0;
@@ -136,8 +156,10 @@ textarea { min-height: 100px; resize: vertical; }
 }
 
 .avatar.small { width: 36px; height: 36px; }
+
 .username { font-weight: 750; }
-.post-caption { line-height: 1.6; white-space: pre-wrap; }
+.username span { cursor: pointer; }
+.post-caption { line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .post video {
   width: 100%;
@@ -167,7 +189,7 @@ textarea { min-height: 100px; resize: vertical; }
 .post-actions button:hover, .secondary:hover { background: #34363e; }
 
 .comment-box { display: flex; gap: 8px; margin-top: 10px; }
-.comment-box input { flex: 1; }
+.comment-box input { flex: 1; min-width: 0; }
 
 .verified-badge {
   display: inline-flex;
@@ -196,35 +218,32 @@ textarea { min-height: 100px; resize: vertical; }
 
 .verified-badge:hover { transform: scale(1.12); }
 
-.profile-card {
+.profile-card, .creator-card, .notification {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 22px;
-  margin-bottom: 20px;
+  border-radius: 15px;
+  padding: 18px;
+  margin-bottom: 13px;
 }
 
-.profile-avatar {
-  width: 76px;
-  height: 76px;
-  font-size: 26px;
-}
+.profile-avatar { width: 72px; height: 72px; font-size: 25px; }
 
 .profile-stats {
   display: flex;
-  gap: 25px;
-  margin: 20px 0;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin: 18px 0;
   color: var(--muted);
 }
 
 .profile-stats strong { color: white; }
+.muted { color: var(--muted); font-size: 13px; }
 
-.creator-card, .notification {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 10px;
+.creator-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .modal {
@@ -247,16 +266,18 @@ textarea { min-height: 100px; resize: vertical; }
   padding: 25px;
   width: 100%;
   max-width: 430px;
+  max-height: 90vh;
+  overflow-y: auto;
   position: relative;
 }
 
-.modal-box h2 { margin-top: 0; }
+.modal-box h2 { margin-top: 0; padding-right: 25px; }
 .modal-box .primary { width: 100%; margin-top: 12px; }
 
 .close {
   position: absolute;
-  right: 17px;
-  top: 12px;
+  right: 16px;
+  top: 10px;
   background: none;
   border: 0;
   font-size: 27px;
@@ -287,7 +308,7 @@ textarea { min-height: 100px; resize: vertical; }
   bottom: 25px;
   left: 50%;
   transform: translateX(-50%);
-  background: #25272d;
+  background: #292b32;
   color: white;
   padding: 12px 18px;
   border-radius: 10px;
@@ -295,6 +316,8 @@ textarea { min-height: 100px; resize: vertical; }
   pointer-events: none;
   transition: opacity .2s;
   z-index: 50;
+  max-width: 90%;
+  text-align: center;
 }
 
 #toast.show { opacity: 1; }
@@ -306,9 +329,11 @@ textarea { min-height: 100px; resize: vertical; }
     display: block;
     padding: 20px 13px 85px;
   }
+
   .sidebar { display: none; }
   .content { max-width: none; }
   .topbar { padding: 0 17px; }
+
   .mobile-nav {
     display: flex;
     position: fixed;
@@ -321,12 +346,16 @@ textarea { min-height: 100px; resize: vertical; }
     justify-content: space-around;
     align-items: center;
     z-index: 20;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+
   .mobile-nav button {
     border: 0;
     background: none;
     font-size: 23px;
     padding: 10px;
   }
+
+  .post { padding: 13px; }
+  .post-actions button { padding: 9px 10px; }
 }
- 
