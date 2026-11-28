@@ -1,26 +1,139 @@
-
 "use strict";
 
-const $ = selector => document.querySelector(selector);
-const $$ = selector => [...document.querySelectorAll(selector)];
+const STORAGE_KEY = "loop_1_1_data";
+const BOT_IDS = ["byte", "zara", "glitch"];
 
-const STORAGE_KEY = "loop_1_0_fixed";
-const ADMIN_NAME = "loop";
+const BOT_INFO = {
+  byte: { name: "Byte", initial: "B" },
+  zara: { name: "Zara", initial: "Z" },
+  glitch: { name: "Glitch", initial: "G" }
+};
 
-let db;
-let currentUserId = null;
-let activePage = "home";
-let activeCommentPost = null;
-let selectedImage = "";
-let toastTimer = null;
+const TITLES = {
+  home: ["Home", "See what's happening on Loop."],
+  explore: ["Explore", "Find posts and accounts."],
+  bots: ["Loop Bots", "Chat with automated accounts."],
+  saved: ["Saved", "Your bookmarked posts."],
+  notifications: ["Notifications", "Your recent activity."],
+  profile: ["My Profile", "Your Loop profile."],
+  admin: ["Admin Panel", "Manage this local Loop demo."]
+};
 
-function id(prefix) {
-  return prefix + "_" + Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8);
+let db = loadDatabase();
+let currentPage = "home";
+let selectedBot = null;
+let viewingProfile = null;
+
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function loadDatabase() {
+  let saved = null;
+
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  } catch (error) {
+    console.warn("Loop data could not be read.", error);
+  }
+
+  if (!saved || typeof saved !== "object") {
+    saved = {
+      users: [],
+      posts: [],
+      notifications: [],
+      savedPosts: [],
+      chats: {},
+      currentUserId: null
+    };
+  }
+
+  saved.users ||= [];
+  saved.posts ||= [];
+  saved.notifications ||= [];
+  saved.savedPosts ||= [];
+  saved.chats ||= {};
+  saved.currentUserId ??= null;
+
+  ensureOfficialAccount(saved);
+  ensureBots(saved);
+
+  return saved;
+}
+
+function ensureOfficialAccount(data) {
+  let admin = data.users.find(user => user.username === "loop");
+
+  if (!admin) {
+    admin = {
+      id: "loop_official_admin",
+      username: "loop",
+      displayName: "Loop Official",
+      verified: true,
+      isBot: false,
+      isAdmin: true,
+      banned: false,
+      bio: "The official Loop account.",
+      createdAt: Date.now()
+    };
+    data.users.push(admin);
+  } else {
+    admin.isAdmin = true;
+    admin.verified = true;
+    admin.isBot = false;
+    admin.banned = false;
+  }
+}
+
+function ensureBots(data) {
+  for (const id of BOT_IDS) {
+    let bot = data.users.find(user => user.username === id);
+
+    if (!bot) {
+      bot = {
+        id: "bot_" + id,
+        username: id,
+        displayName: BOT_INFO[id].name,
+        verified: false,
+        isBot: true,
+        isAdmin: false,
+        banned: false,
+        bio: "Automated Loop bot account.",
+        createdAt: Date.now()
+      };
+      data.users.push(bot);
+    } else {
+      bot.isBot = true;
+    }
+  }
+}
+
+function saveDatabase() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+}
+
+function currentUser() {
+  return db.users.find(user => user.id === db.currentUserId) || null;
+}
+
+function isAdmin() {
+  return currentUser()?.username === "loop";
+}
+
+function isOfficialUser(user = currentUser()) {
+  return user?.username?.toLowerCase() === "loop";
+}
+
+function getUser(id) {
+  return db.users.find(user => user.id === id);
+}
+
+function safeText(value) {
+  return String(value ?? "");
 }
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
+  return safeText(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -29,1058 +142,722 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function toast(message) {
-  const element = $("#toast");
-  element.textContent = message;
-  element.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => element.classList.remove("show"), 2500);
+function usernameHTML(user) {
+  if (!user) return "@unknown";
+
+  return "@" + escapeHTML(user.username) +
+    (user.verified ? ' <span class="verified" title="Verified">✓</span>' : "") +
+    (user.isBot ? ' <span class="bot-label">BOT</span>' : "");
 }
 
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    return true;
-  } catch (error) {
-    console.error("Loop storage error:", error);
-    toast("Storage is full. Try removing some photos.");
-    return false;
-  }
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.remove("hidden");
+
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.add("hidden"), 2600);
 }
 
-function defaultDatabase() {
-  const admin = {
-    id: "loop_official_admin",
-    username: "loop",
-    displayName: "Loop",
-    bio: "The official Loop account.",
-    verified: true,
-    banned: false,
-    following: [],
+function notify(userId, message) {
+  db.notifications.unshift({
+    id: makeId(),
+    userId,
+    message,
     createdAt: Date.now()
-  };
-
-  const welcome = {
-    id: "loop_welcome",
-    username: "welcome",
-    displayName: "Welcome to Loop",
-    bio: "Your world. Your loop.",
-    verified: true,
-    banned: false,
-    following: [],
-    createdAt: Date.now()
-  };
-
-  return {
-    users: [admin, welcome],
-    posts: [{
-      id: "welcome_post",
-      userId: welcome.id,
-      text: "Welcome to Loop! This is your new social space.",
-      image: "",
-      likes: [],
-      comments: [],
-      reports: [],
-      createdAt: Date.now()
-    }],
-    saved: [],
-    notifications: []
-  };
-}
-
-function load() {
-  let stored = null;
-
-  try {
-    stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch (error) {
-    console.warn("Could not read saved Loop data:", error);
-  }
-
-  if (
-    !stored ||
-    !Array.isArray(stored.users) ||
-    !Array.isArray(stored.posts)
-  ) {
-    db = defaultDatabase();
-  } else {
-    db = stored;
-  }
-
-  db.saved = Array.isArray(db.saved) ? db.saved : [];
-  db.notifications = Array.isArray(db.notifications)
-    ? db.notifications : [];
-
-  db.users = db.users.filter(user =>
-    user && typeof user.username === "string" && user.id
-  );
-
-  db.posts = db.posts.filter(post =>
-    post && post.id && post.userId
-  );
-
-  db.users.forEach(user => {
-    user.following = Array.isArray(user.following) ? user.following : [];
-    user.bio = user.bio || "";
-    user.verified = Boolean(user.verified);
-    user.banned = Boolean(user.banned);
   });
 
-  db.posts.forEach(post => {
-    post.likes = Array.isArray(post.likes) ? post.likes : [];
-    post.comments = Array.isArray(post.comments) ? post.comments : [];
-    post.reports = Array.isArray(post.reports) ? post.reports : [];
-    post.text = post.text || "";
-    post.image = post.image || "";
-  });
-
-  let admin = db.users.find(user =>
-    user.username.toLowerCase() === ADMIN_NAME
-  );
-
-  if (!admin) {
-    admin = defaultDatabase().users[0];
-    db.users.push(admin);
+  if (db.notifications.length > 100) {
+    db.notifications.length = 100;
   }
-
-  admin.username = ADMIN_NAME;
-  admin.verified = true;
-  admin.banned = false;
-
-  save();
 }
 
-function currentUser() {
-  return db.users.find(user => user.id === currentUserId) || null;
+function formatTime(timestamp) {
+  const date = new Date(timestamp);
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
 }
 
-function isAdmin() {
-  return currentUser()?.username?.toLowerCase() === ADMIN_NAME;
-}
-
-function getUser(userId) {
-  return db.users.find(user => user.id === userId) || null;
-}
-
-function requireAccount() {
+function renderAccount() {
   const user = currentUser();
 
+  document.getElementById("sidebarAccount").innerHTML = user
+    ? `<strong>${escapeHTML(user.displayName || user.username)}</strong><br>${usernameHTML(user)}`
+    : "Not signed in";
+
+  document.getElementById("composerAvatar").textContent =
+    user ? (user.displayName || user.username).charAt(0).toUpperCase() : "?";
+
+  document.getElementById("topProfileBtn").textContent =
+    user ? user.username.charAt(0).toUpperCase() : "?";
+
+  document.getElementById("adminNav").classList.toggle("hidden", !isAdmin());
+}
+
+function showLogin() {
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.querySelector(".sidebar").classList.add("hidden");
+  document.querySelector(".topbar").classList.add("hidden");
+  document.querySelectorAll(".page").forEach(page => page.classList.add("hidden"));
+}
+
+function hideLogin() {
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.querySelector(".sidebar").classList.remove("hidden");
+  document.querySelector(".topbar").classList.remove("hidden");
+}
+
+function createAccount(username) {
+  username = username.trim().replace(/^@/, "").toLowerCase();
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    showToast("Use 3–20 letters, numbers, or underscores.");
+    return;
+  }
+
+  if (["loop", "byte", "zara", "glitch"].includes(username)) {
+    showToast("That username is reserved.");
+    return;
+  }
+
+  let user = db.users.find(item => item.username === username);
+
   if (!user) {
-    openModal("authModal");
-    toast("Please sign in first.");
-    return false;
+    user = {
+      id: makeId(),
+      username,
+      displayName: username,
+      verified: false,
+      isBot: false,
+      isAdmin: false,
+      banned: false,
+      bio: "",
+      createdAt: Date.now()
+    };
+    db.users.push(user);
   }
 
   if (user.banned) {
-    toast("This account is banned.");
-    return false;
+    showToast("This local account is banned.");
+    return;
   }
 
-  return true;
+  db.currentUserId = user.id;
+  saveDatabase();
+  hideLogin();
+  renderAll();
+  showToast("Welcome to Loop, @" + username + "!");
 }
 
-function openModal(name) {
-  $("#" + name).classList.add("open");
+function loginOfficial() {
+  const admin = db.users.find(user => user.username === "loop");
+  db.currentUserId = admin.id;
+  saveDatabase();
+  hideLogin();
+  renderAll();
+  showToast("Signed in as the official @loop account.");
 }
 
-function closeModal(name) {
-  $("#" + name).classList.remove("open");
-}
-
-$$("[data-close]").forEach(button => {
-  button.addEventListener("click", () => {
-    closeModal(button.dataset.close);
-  });
-});
-
-function updateAccountButtons() {
-  const user = currentUser();
-  const label = user ? "@" + user.username : "Sign in";
-
-  $("#accountButton").textContent = label;
-  $("#topAccountButton").textContent = label;
-  $("#adminNav").hidden = !isAdmin();
+function logout() {
+  db.currentUserId = null;
+  saveDatabase();
+  showLogin();
 }
 
 function goTo(page) {
-  const target = $("#page-" + page);
-
-  if (!target) return;
+  if (!TITLES[page]) return;
 
   if (page === "admin" && !isAdmin()) {
-    toast("Admin access required.");
+    showToast("Only @loop can access the admin panel.");
     return;
   }
 
-  if (page === "profile" && !currentUser()) {
-    openModal("authModal");
-    return;
-  }
+  currentPage = page;
+  viewingProfile = null;
 
-  activePage = page;
-
-  $$(".page").forEach(section => {
-    section.hidden = section.id !== "page-" + page;
+  document.querySelectorAll(".page").forEach(section => {
+    section.classList.add("hidden");
   });
+
+  const target = document.getElementById(page + "Page");
+  if (target) target.classList.remove("hidden");
+
+  document.querySelectorAll(".nav-btn").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
+
+  document.getElementById("pageTitle").textContent = TITLES[page][0];
+  document.getElementById("pageSubtitle").textContent = TITLES[page][1];
 
   renderPage(page);
-  window.scrollTo(0, 0);
 }
 
-$$("[data-page]").forEach(button => {
-  button.addEventListener("click", event => {
-    event.preventDefault();
-    goTo(button.dataset.page);
-  });
-});
-
-function renderPage(page) {
-  if (page === "home") renderFeed($("#homeFeed"), db.posts);
-  if (page === "explore") renderFeed($("#exploreFeed"), db.posts);
-
-  if (page === "following") {
-    const following = currentUser()?.following || [];
-    renderFeed(
-      $("#followingFeed"),
-      db.posts.filter(post => following.includes(post.userId))
-    );
-  }
-
-  if (page === "saved") {
-    renderFeed(
-      $("#savedFeed"),
-      db.posts.filter(post =>
-        db.saved.some(item =>
-          item.userId === currentUserId && item.postId === post.id
-        )
-      )
-    );
-  }
-
-  if (page === "notifications") renderNotifications();
-  if (page === "profile") renderProfile();
-  if (page === "admin") renderAdmin();
+function renderAll() {
+  renderAccount();
+  renderFeed();
+  renderExplore();
+  renderSaved();
+  renderNotifications();
+  renderProfile();
+  renderAdmin();
+  goTo(currentPage);
 }
 
-function visiblePosts(posts) {
-  return [...posts]
-    .filter(post => {
-      const author = getUser(post.userId);
-      return author && !author.banned;
-    })
-    .sort((a, b) => b.createdAt - a.createdAt);
-}
+function createPost() {
+  const input = document.getElementById("postInput");
+  const text = input.value.trim();
 
-function renderFeed(container, posts) {
-  if (!container) return;
-
-  const list = visiblePosts(posts);
-
-  if (!list.length) {
-    container.innerHTML = '<p class="muted">Nothing here yet.</p>';
+  if (!text) {
+    showToast("Write something first.");
     return;
   }
 
-  container.innerHTML = list.map(post => {
-    const author = getUser(post.userId);
-    const liked = post.likes.includes(currentUserId);
-    const saved = db.saved.some(item =>
-      item.userId === currentUserId && item.postId === post.id
-    );
-
-    const canDelete = isAdmin() || post.userId === currentUserId;
-
-    return `
-      <article class="post">
-        <div class="post-header">
-          <div class="avatar">${escapeHTML((author.displayName || "?")[0])}</div>
-          <div>
-            <div class="post-author">
-              ${escapeHTML(author.displayName)}
-              ${author.verified ? '<span class="verified-badge">✓</span>' : ""}
-            </div>
-            <div class="post-time">
-              @${escapeHTML(author.username)} ·
-              ${new Date(post.createdAt).toLocaleString()}
-            </div>
-          </div>
-        </div>
-
-        <p class="post-content">${escapeHTML(post.text)}</p>
-        ${post.image ? `<img class="post-image" src="${post.image}" alt="Post image">` : ""}
-
-        <div class="post-actions">
-          <button data-action="like" data-id="${post.id}" class="${liked ? "active-like" : ""}">
-            ${liked ? "♥" : "♡"} ${post.likes.length}
-          </button>
-          <button data-action="comment" data-id="${post.id}">
-            Comments (${post.comments.length})
-          </button>
-          <button data-action="save" data-id="${post.id}">
-            ${saved ? "Saved" : "Save"}
-          </button>
-          <button data-action="share" data-id="${post.id}">Share</button>
-          ${currentUserId && post.userId !== currentUserId
-            ? `<button data-action="report" data-id="${post.id}">Report</button>`
-            : ""}
-          ${canDelete
-            ? `<button class="danger" data-action="delete" data-id="${post.id}">Delete</button>`
-            : ""}
-        </div>
-      </article>
-    `;
-  }).join("");
-}
-
-function refreshPage() {
-  renderPage(activePage);
-  updateAccountButtons();
-}
-
-function addNotification(userId, message) {
-  db.notifications.push({
-    id: id("notification"),
-    userId,
-    text: message,
-    createdAt: Date.now()
-  });
-}
-
-document.addEventListener("click", async event => {
-  const button = event.target.closest("[data-action]");
-  if (!button) return;
-
-  const action = button.dataset.action;
-  const postId = button.dataset.id;
-  const post = db.posts.find(item => item.id === postId);
-
-  if (!post) return;
-
-  if (action === "like") {
-    if (!requireAccount()) return;
-
-    if (post.likes.includes(currentUserId)) {
-      post.likes = post.likes.filter(userId => userId !== currentUserId);
-    } else {
-      post.likes.push(currentUserId);
-      if (post.userId !== currentUserId) {
-        addNotification(post.userId, "Someone liked your post.");
-      }
-    }
-
-    save();
-    refreshPage();
-  }
-
-  if (action === "save") {
-    if (!requireAccount()) return;
-
-    const index = db.saved.findIndex(item =>
-      item.userId === currentUserId && item.postId === postId
-    );
-
-    if (index >= 0) {
-      db.saved.splice(index, 1);
-      toast("Removed from saved.");
-    } else {
-      db.saved.push({ userId: currentUserId, postId });
-      toast("Post saved.");
-    }
-
-    save();
-    refreshPage();
-  }
-
-  if (action === "comment") {
-    if (!requireAccount()) return;
-    activeCommentPost = postId;
-    renderComments();
-    openModal("commentsModal");
-  }
-
-  if (action === "share") {
-    const text = "Check out this post on Loop: " + post.text;
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Loop", text });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
-        toast("Post text copied.");
-      } else {
-        toast("Sharing isn't available here.");
-      }
-    } catch (error) {
-      if (error.name !== "AbortError") toast("Could not share this post.");
-    }
-  }
-
-  if (action === "report") {
-    if (!requireAccount()) return;
-
-    if (post.reports.includes(currentUserId)) {
-      toast("You already reported this post.");
-      return;
-    }
-
-    post.reports.push(currentUserId);
-    save();
-    toast("Report submitted in this browser.");
-  }
-
-  if (action === "delete") {
-    if (!isAdmin() && post.userId !== currentUserId) {
-      toast("You cannot delete this post.");
-      return;
-    }
-
-    if (!confirm("Delete this post?")) return;
-
-    db.posts = db.posts.filter(item => item.id !== postId);
-    db.saved = db.saved.filter(item => item.postId !== postId);
-    save();
-    refreshPage();
-    toast("Post deleted.");
-  }
-});
-
-$("#publishButton").addEventListener("click", () => {
-  if (!requireAccount()) return;
-
-  const text = $("#postText").value.trim();
-
-  if (!text && !selectedImage) {
-    toast("Write something or select a photo.");
+  if (text.length > 500) {
+    showToast("Posts must be 500 characters or less.");
     return;
   }
+
+  const user = currentUser();
 
   const post = {
-    id: id("post"),
-    userId: currentUserId,
+    id: makeId(),
+    userId: user.id,
     text,
-    image: selectedImage,
+    createdAt: Date.now(),
     likes: [],
-    comments: [],
-    reports: [],
-    createdAt: Date.now()
+    comments: []
   };
 
-  db.posts.push(post);
+  db.posts.unshift(post);
+  input.value = "";
 
-  if (!save()) {
-    db.posts.pop();
-    return;
+  if (isOfficialUser(user)) {
+    reactToOfficialPost(post);
   }
 
-  $("#postText").value = "";
-  $("#postImage").value = "";
-  $("#imageName").textContent = "";
-  selectedImage = "";
-
-  goTo("home");
-  toast("Post created.");
-});
-
-$("#postImage").addEventListener("change", event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    toast("Please select an image.");
-    event.target.value = "";
-    return;
-  }
-
-  if (file.size > 2 * 1024 * 1024) {
-    toast("Please choose an image smaller than 2 MB.");
-    event.target.value = "";
-    return;
-  }
-
-  const reader = new FileReader();
-
-  reader.onload = () => {
-    selectedImage = reader.result;
-    $("#imageName").textContent = "Selected: " + file.name;
-  };
-
-  reader.onerror = () => toast("Could not read that image.");
-  reader.readAsDataURL(file);
-});
-
-function renderComments() {
-  const post = db.posts.find(item => item.id === activeCommentPost);
-  if (!post) return;
-
-  $("#commentList").innerHTML = post.comments.map(comment => {
-    const author = getUser(comment.userId);
-
-    return `
-      <div class="comment-item">
-        <strong>@${escapeHTML(author?.username || "unknown")}</strong>
-        <p>${escapeHTML(comment.text)}</p>
-      </div>
-    `;
-  }).join("") || '<p class="muted">No comments yet.</p>';
+  saveDatabase();
+  renderAll();
+  showToast("Your post is live in this browser!");
 }
 
-$("#sendComment").addEventListener("click", () => {
-  if (!requireAccount()) return;
+function reactToOfficialPost(post) {
+  const reactions = [
+    "WAIT... @loop JUST POSTED!",
+    "Hold on, the official @loop account posted something!",
+    "NO WAY, an update from @loop!",
+    "Wait, is everyone seeing this @loop post?!"
+  ];
 
-  const text = $("#commentInput").value.trim();
-  const post = db.posts.find(item => item.id === activeCommentPost);
+  for (const botId of BOT_IDS) {
+    post.comments.push({
+      id: makeId(),
+      userId: "bot_" + botId,
+      text: reactions[Math.floor(Math.random() * reactions.length)],
+      createdAt: Date.now() + Math.floor(Math.random() * 1000),
+      botReaction: true
+    });
+  }
+}
 
-  if (!text || !post) return;
+function renderPost(post) {
+  const user = getUser(post.userId);
+  if (!user) return "";
+
+  const liked = post.likes.includes(db.currentUserId);
+  const saved = db.savedPosts.includes(post.id);
+  const comments = post.comments || [];
+
+  return `
+    <article class="card post">
+      <div class="post-header">
+        <div class="avatar">${escapeHTML((user.displayName || user.username).charAt(0).toUpperCase())}</div>
+        <div class="post-user">
+          <strong>${escapeHTML(user.displayName || user.username)} ${user.verified ? '<span class="verified">✓</span>' : ''}</strong>
+          <small>${usernameHTML(user)} · ${formatTime(post.createdAt)}</small>
+        </div>
+        <span class="post-time">${user.isBot ? "BOT" : ""}</span>
+      </div>
+      <div class="post-text">${escapeHTML(post.text)}</div>
+      <div class="post-actions">
+        <button class="action-btn ${liked ? "selected" : ""}" data-action="like" data-id="${post.id}">♥ ${post.likes.length}</button>
+        <button class="action-btn" data-action="comment" data-id="${post.id}">Comment (${comments.length})</button>
+        <button class="action-btn ${saved ? "selected" : ""}" data-action="save" data-id="${post.id}">${saved ? "Saved" : "Save"}</button>
+        ${isAdmin() ? `<button class="action-btn" data-action="delete" data-id="${post.id}">Delete</button>` : ""}
+      </div>
+      ${comments.length ? `
+        <div class="comments">
+          ${comments.slice(-4).map(comment => {
+            const commenter = getUser(comment.userId);
+            return `<div class="comment-line"><strong>${commenter ? usernameHTML(commenter) : "@unknown"}</strong> ${escapeHTML(comment.text)}</div>`;
+          }).join("")}
+        </div>` : ""}
+    </article>
+  `;
+}
+
+function renderFeed() {
+  const html = db.posts.map(renderPost).join("");
+  document.getElementById("feed").innerHTML =
+    html || '<div class="card empty-state">Nothing here yet. Make the first post!</div>';
+}
+
+function renderExplore() {
+  const query = (document.getElementById("searchInput")?.value || "").toLowerCase();
+  const posts = db.posts.filter(post => {
+    const user = getUser(post.userId);
+    return post.text.toLowerCase().includes(query) ||
+      user?.username.toLowerCase().includes(query);
+  });
+
+  document.getElementById("exploreFeed").innerHTML =
+    posts.map(renderPost).join("") ||
+    '<div class="card empty-state">No matching posts found.</div>';
+}
+
+function renderSaved() {
+  const posts = db.savedPosts
+    .map(id => db.posts.find(post => post.id === id))
+    .filter(Boolean);
+
+  document.getElementById("savedFeed").innerHTML =
+    posts.map(renderPost).join("") ||
+    '<div class="card empty-state">You have not saved any posts yet.</div>';
+}
+
+function toggleLike(postId) {
+  const post = db.posts.find(item => item.id === postId);
+  if (!post) return;
+
+  const index = post.likes.indexOf(db.currentUserId);
+
+  if (index >= 0) {
+    post.likes.splice(index, 1);
+  } else {
+    post.likes.push(db.currentUserId);
+    notify(post.userId, "@" + currentUser().username + " liked your post.");
+  }
+
+  saveDatabase();
+  renderAll();
+}
+
+function toggleSaved(postId) {
+  const index = db.savedPosts.indexOf(postId);
+
+  if (index >= 0) {
+    db.savedPosts.splice(index, 1);
+  } else {
+    db.savedPosts.push(postId);
+  }
+
+  saveDatabase();
+  renderAll();
+}
+
+function addComment(postId) {
+  const post = db.posts.find(item => item.id === postId);
+  if (!post) return;
+
+  const text = prompt("Write your comment:");
+  if (!text || !text.trim()) return;
 
   post.comments.push({
-    id: id("comment"),
-    userId: currentUserId,
-    text,
+    id: makeId(),
+    userId: db.currentUserId,
+    text: text.trim().slice(0, 300),
     createdAt: Date.now()
   });
 
-  if (post.userId !== currentUserId) {
-    addNotification(post.userId, "Someone commented on your post.");
+  notify(post.userId, "@" + currentUser().username + " commented on your post.");
+
+  if (isOfficialUser()) {
+    addBotPostReaction(post);
   }
 
-  save();
-  $("#commentInput").value = "";
-  renderComments();
-  toast("Comment added.");
-});
+  saveDatabase();
+  renderAll();
+}
+
+function addBotPostReaction(post) {
+  const reactions = [
+    "WAIT, @loop commented here?!",
+    "The official account is in the comments!",
+    "NO WAY, @loop noticed this post!"
+  ];
+
+  for (const botId of BOT_IDS) {
+    if (post.comments.some(comment =>
+      comment.userId === "bot_" + botId && comment.officialReaction
+    )) continue;
+
+    post.comments.push({
+      id: makeId(),
+      userId: "bot_" + botId,
+      text: reactions[Math.floor(Math.random() * reactions.length)],
+      createdAt: Date.now(),
+      officialReaction: true
+    });
+  }
+}
+
+function deletePost(postId) {
+  if (!isAdmin()) return;
+
+  db.posts = db.posts.filter(post => post.id !== postId);
+  db.savedPosts = db.savedPosts.filter(id => id !== postId);
+  saveDatabase();
+  renderAll();
+  showToast("Post deleted.");
+}
 
 function renderNotifications() {
-  const items = db.notifications
-    .filter(item => item.userId === currentUserId)
-    .sort((a, b) => b.createdAt - a.createdAt);
+  const items = db.notifications.filter(item => item.userId === db.currentUserId);
 
-  $("#notificationList").innerHTML = items.length
-    ? items.map(item => `
-      <div class="panel">
-        ${escapeHTML(item.text)}
-        <p class="small muted">${new Date(item.createdAt).toLocaleString()}</p>
+  document.getElementById("notificationsList").innerHTML =
+    items.map(item => `
+      <div class="notification-row">
+        <span>♧</span>
+        <span>${escapeHTML(item.message)}</span>
+        <small class="muted">${formatTime(item.createdAt)}</small>
       </div>
-    `).join("")
-    : '<p class="muted">No notifications yet.</p>';
+    `).join("") || '<p class="empty-state">No notifications yet.</p>';
 }
 
 function renderProfile() {
-  const user = currentUser();
+  const user = viewingProfile
+    ? getUser(viewingProfile)
+    : currentUser();
+
   if (!user) return;
 
   const posts = db.posts.filter(post => post.userId === user.id);
 
-  $("#profileContent").innerHTML = `
-    <div class="profile-card">
-      <div class="avatar">${escapeHTML((user.displayName || "?")[0])}</div>
-      <h1>${escapeHTML(user.displayName)}
-        ${user.verified ? '<span class="verified-badge">✓</span>' : ""}
-      </h1>
-      <p class="muted">@${escapeHTML(user.username)}</p>
-      <p>${escapeHTML(user.bio)}</p>
-      <p>${posts.length} posts · ${user.following.length} following</p>
-      <button id="profileEditButton">Edit profile</button>
+  document.getElementById("profileContent").innerHTML = `
+    <div class="card">
+      <div class="profile-cover"></div>
+      <div class="profile-info">
+        <div class="avatar">${escapeHTML((user.displayName || user.username).charAt(0).toUpperCase())}</div>
+        <h2>${escapeHTML(user.displayName || user.username)} ${user.verified ? '<span class="verified">✓</span>' : ""}</h2>
+        <p class="muted">${usernameHTML(user)}</p>
+        <p>${escapeHTML(user.bio || "No bio yet.")}</p>
+        <p class="muted">${posts.length} posts</p>
+        ${user.id === db.currentUserId ? `<button class="secondary-btn" id="editBioBtn">Edit bio</button>` : ""}
+      </div>
     </div>
-    <div id="ownFeed"></div>
+    ${posts.map(renderPost).join("") || '<div class="card empty-state">No posts yet.</div>'}
   `;
 
-  $("#profileEditButton").addEventListener("click", showEdit);
-  renderFeed($("#ownFeed"), posts);
+  document.getElementById("editBioBtn")?.addEventListener("click", () => {
+    const bio = prompt("Write a short bio:", user.bio || "");
+    if (bio !== null) {
+      user.bio = bio.slice(0, 160);
+      saveDatabase();
+      renderProfile();
+    }
+  });
 }
-
-function showEdit() {
-  if (!requireAccount()) return;
-
-  $("#editDisplay").value = currentUser().displayName;
-  $("#editBio").value = currentUser().bio || "";
-  openModal("editModal");
-}
-
-$("#settingsEdit").addEventListener("click", showEdit);
-
-$("#saveProfile").addEventListener("click", () => {
-  if (!requireAccount()) return;
-
-  const display = $("#editDisplay").value.trim();
-
-  if (!display) {
-    toast("Display name cannot be empty.");
-    return;
-  }
-
-  currentUser().displayName = display;
-  currentUser().bio = $("#editBio").value.trim();
-
-  save();
-  closeModal("editModal");
-  updateAccountButtons();
-  refreshPage();
-  toast("Profile updated.");
-});
 
 function renderAdmin() {
-  if (!isAdmin()) {
-    goTo("home");
+  if (!isAdmin()) return;
+
+  document.getElementById("adminStats").innerHTML = `
+    <div class="stat"><strong>${db.users.filter(user => !user.isBot).length}</strong><small>Accounts</small></div>
+    <div class="stat"><strong>${db.posts.length}</strong><small>Posts</small></div>
+    <div class="stat"><strong>${db.users.filter(user => user.isBot).length}</strong><small>Bots</small></div>
+  `;
+
+  document.getElementById("adminUsers").innerHTML = db.users
+    .filter(user => !user.isBot)
+    .map(user => `
+      <div class="admin-row">
+        <div class="grow">
+          <strong>@${escapeHTML(user.username)}</strong>
+          ${user.verified ? '<span class="verified">✓</span>' : ""}
+          ${user.banned ? '<small class="muted">BANNED</small>' : ""}
+        </div>
+        ${user.username !== "loop" ? `
+          <button class="action-btn" data-admin-action="verify" data-id="${user.id}">
+            ${user.verified ? "Unverify" : "Verify"}
+          </button>
+          <button class="danger-btn" data-admin-action="ban" data-id="${user.id}">
+            ${user.banned ? "Unban" : "Ban"}
+          </button>` : '<span class="bot-label">OWNER</span>'}
+      </div>
+    `).join("");
+
+  document.getElementById("adminPosts").innerHTML = db.posts.slice(0, 20)
+    .map(post => {
+      const user = getUser(post.userId);
+      return `
+        <div class="admin-row">
+          <span class="grow">${escapeHTML(user ? "@" + user.username : "@unknown")}: ${escapeHTML(post.text.slice(0, 75))}</span>
+          <button class="danger-btn" data-admin-action="delete-post" data-id="${post.id}">Delete</button>
+        </div>`;
+    }).join("") || '<p class="muted">No posts yet.</p>';
+}
+
+function adminAction(action, id) {
+  if (!isAdmin()) return;
+
+  const user = getUser(id);
+
+  if (action === "verify" && user) {
+    user.verified = !user.verified;
+    showToast(user.verified ? "Account verified." : "Verification removed.");
+  }
+
+  if (action === "ban" && user && user.username !== "loop") {
+    user.banned = !user.banned;
+    showToast(user.banned ? "Account banned locally." : "Account unbanned.");
+  }
+
+  if (action === "delete-post") {
+    deletePost(id);
     return;
   }
 
-  $("#userCount").textContent = db.users.length;
-  $("#postCount").textContent = db.posts.length;
-  $("#reportCount").textContent = db.posts.filter(post =>
-    post.reports.length > 0
-  ).length;
-
-  $("#adminUsers").innerHTML = db.users.map(user => {
-    const protectedAccount = user.username.toLowerCase() === ADMIN_NAME;
-
-    return `
-      <div class="admin-user">
-        <strong>${escapeHTML(user.displayName)}</strong>
-        <span class="muted">@${escapeHTML(user.username)}</span>
-        ${user.verified ? '<span class="verified-badge">✓</span>' : ""}
-        <p class="small muted">${user.banned ? "Banned" : "Active"}</p>
-        <div class="admin-user-actions">
-          <button data-admin-action="verify" data-id="${user.id}"
-            ${protectedAccount ? "disabled" : ""}>
-            ${user.verified ? "Remove verification" : "Verify"}
-          </button>
-          <button class="danger" data-admin-action="ban" data-id="${user.id}"
-            ${protectedAccount ? "disabled" : ""}>
-            ${user.banned ? "Unban" : "Ban"}
-          </button>
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  const reports = db.posts.filter(post => post.reports.length > 0);
-
-  $("#adminReports").innerHTML = reports.length
-    ? reports.map(post => `
-      <div class="report-item">
-        <p>${escapeHTML(post.text || "Image post")}</p>
-        <p class="muted small">${post.reports.length} report(s)</p>
-        <div class="admin-user-actions">
-          <button class="danger" data-admin-action="delete" data-id="${post.id}">
-            Delete post
-          </button>
-          <button data-admin-action="dismiss" data-id="${post.id}">
-            Dismiss reports
-          </button>
-        </div>
-      </div>
-    `).join("")
-    : '<p class="muted">No reported posts.</p>';
+  saveDatabase();
+  renderAll();
 }
 
-document.addEventListener("click", event => {
+function getChat(botId) {
+  db.chats[botId] ||= [];
+  return db.chats[botId];
+}
+
+function renderChat() {
+  const box = document.getElementById("chatMessages");
+
+  if (!selectedBot) {
+    box.innerHTML = '<p class="empty-state">Choose a bot to start chatting.</p>';
+    return;
+  }
+
+  const chat = getChat(selectedBot);
+
+  box.innerHTML = chat.map(message => `
+    <div class="chat-message ${message.sender === "user" ? "mine" : ""} ${message.shocked ? "shocked" : ""}">
+      <small>${message.sender === "user" ? escapeHTML(message.username || "You") : BOT_INFO[selectedBot].name + " · BOT"}</small>
+      ${escapeHTML(message.text)}
+    </div>
+  `).join("") || '<p class="empty-state">Say hello to start a conversation.</p>';
+
+  box.scrollTop = box.scrollHeight;
+}
+
+function chooseBot(botId) {
+  if (!BOT_INFO[botId]) return;
+
+  selectedBot = botId;
+  document.getElementById("chatBotName").textContent = BOT_INFO[botId].name;
+  document.getElementById("chatBotStatus").textContent = "BOT ACCOUNT · AVAILABLE";
+  document.getElementById("chatInput").disabled = false;
+  document.getElementById("chatSend").disabled = false;
+
+  document.querySelectorAll(".bot-choice").forEach(button => {
+    button.classList.toggle("active", button.dataset.bot === botId);
+  });
+
+  renderChat();
+  document.getElementById("chatInput").focus();
+}
+
+function addChatMessage(botId, message) {
+  getChat(botId).push(message);
+  saveDatabase();
+  if (selectedBot === botId) renderChat();
+}
+
+function botResponse(botId, userText) {
+  const official = isOfficialUser();
+
+  if (official) {
+    const shockedReplies = [
+      "WAIT... @loop JUST MESSAGED ME?!",
+      "NO WAY. THE OFFICIAL @loop ACCOUNT IS HERE!",
+      "WAIT, IS THIS REALLY @loop TALKING TO ME?!",
+      "THE OFFICIAL ACCOUNT JUST INTERACTED WITH ME?!",
+      "HOLD ON... @loop?! THIS IS UNEXPECTED!"
+    ];
+
+    return {
+      text: shockedReplies[Math.floor(Math.random() * shockedReplies.length)],
+      shocked: true
+    };
+  }
+
+  const text = userText.toLowerCase();
+
+  if (/\b(hi|hello|hey)\b/.test(text)) {
+    return { text: "Hey! How's it going?", shocked: false };
+  }
+
+  if (text.includes("how are you")) {
+    return { text: "I'm doing well, thanks for asking. How are you?", shocked: false };
+  }
+
+  if (text.includes("your name")) {
+    return { text: "I'm " + BOT_INFO[botId].name + ", one of the Loop Bots.", shocked: false };
+  }
+
+  if (text.includes("loop")) {
+    return { text: "Loop has a lot going on. What would you like to talk about?", shocked: false };
+  }
+
+  if (text.includes("game") || text.includes("gaming")) {
+    return { text: "Nice! What game have you been playing lately?", shocked: false };
+  }
+
+  if (text.includes("thank")) {
+    return { text: "You're welcome!", shocked: false };
+  }
+
+  if (text.includes("?")) {
+    return { text: "That's a good question. Can you tell me a little more?", shocked: false };
+  }
+
+  const replies = [
+    "I see. Tell me more.",
+    "That sounds interesting.",
+    "Got it. What happened next?",
+    "Thanks for telling me!",
+    "What do you think about it?",
+    "I understand. Anything else?"
+  ];
+
+  return {
+    text: replies[Math.floor(Math.random() * replies.length)],
+    shocked: false
+  };
+}
+
+function sendBotMessage(event) {
+  event.preventDefault();
+
+  if (!selectedBot) {
+    showToast("Choose a bot first.");
+    return;
+  }
+
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  const user = currentUser();
+
+  addChatMessage(selectedBot, {
+    sender: "user",
+    username: "@" + user.username,
+    text,
+    createdAt: Date.now()
+  });
+
+  input.value = "";
+
+  const response = botResponse(selectedBot, text);
+
+  setTimeout(() => {
+    addChatMessage(selectedBot, {
+      sender: "bot",
+      text: response.text,
+      shocked: response.shocked,
+      createdAt: Date.now()
+    });
+  }, 650);
+}
+
+function handlePostAction(event) {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+
+  const action = button.dataset.action;
+  const id = button.dataset.id;
+
+  if (action === "like") toggleLike(id);
+  if (action === "save") toggleSaved(id);
+  if (action === "comment") addComment(id);
+  if (action === "delete" && isAdmin()) deletePost(id);
+}
+
+function handleAdminAction(event) {
   const button = event.target.closest("[data-admin-action]");
   if (!button) return;
 
-  if (!isAdmin()) {
-    toast("Admin access required.");
-    return;
-  }
-
-  const action = button.dataset.adminAction;
-  const targetId = button.dataset.id;
-  const user = getUser(targetId);
-
-  if (action === "verify" || action === "ban") {
-    if (!user || user.username.toLowerCase() === ADMIN_NAME) return;
-
-    if (action === "verify") {
-      user.verified = !user.verified;
-      toast(user.verified ? "User verified." : "Verification removed.");
-    }
-
-    if (action === "ban") {
-      user.banned = !user.banned;
-      toast(user.banned ? "User banned." : "User unbanned.");
-    }
-
-    save();
-    renderAdmin();
-    return;
-  }
-
-  const post = db.posts.find(item => item.id === targetId);
-
-  if (action === "delete" && post) {
-    db.posts = db.posts.filter(item => item.id !== targetId);
-    db.saved = db.saved.filter(item => item.postId !== targetId);
-    save();
-    renderAdmin();
-    toast("Reported post deleted.");
-  }
-
-  if (action === "dismiss" && post) {
-    post.reports = [];
-    save();
-    renderAdmin();
-    toast("Reports dismissed.");
-  }
-});
-
-function createAccount() {
-  let username = $("#usernameInput").value.trim()
-    .replace(/^@/, "").toLowerCase();
-
-  let displayName = $("#displayInput").value.trim();
-
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    toast("Username must be 3-20 characters: letters, numbers, underscores.");
-    return;
-  }
-
-  if (username === ADMIN_NAME) {
-    toast("Use the official admin access button for @loop.");
-    return;
-  }
-
-  let existing = db.users.find(user =>
-    user.username.toLowerCase() === username
-  );
-
-  if (existing) {
-    if (existing.banned) {
-      toast("This account is banned.");
-      return;
-    }
-
-    currentUserId = existing.id;
-    closeModal("authModal");
-    updateAccountButtons();
-    goTo("home");
-    toast("Switched to @" + username + ".");
-    return;
-  }
-
-  const user = {
-    id: id("user"),
-    username,
-    displayName: displayName || username,
-    bio: "",
-    verified: false,
-    banned: false,
-    following: [],
-    createdAt: Date.now()
-  };
-
-  db.users.push(user);
-  currentUserId = user.id;
-
-  save();
-  closeModal("authModal");
-  updateAccountButtons();
-  goTo("home");
-  toast("Welcome to Loop!");
+  adminAction(button.dataset.adminAction, button.dataset.id);
 }
 
-$("#createAccount").addEventListener("click", createAccount);
+function renderPage(page) {
+  if (page === "home") renderFeed();
+  if (page === "explore") renderExplore();
+  if (page === "saved") renderSaved();
+  if (page === "notifications") renderNotifications();
+  if (page === "profile") renderProfile();
+  if (page === "admin") renderAdmin();
+  if (page === "bots") renderChat();
+}
 
-$("#adminLogin").addEventListener("click", () => {
-  const admin = db.users.find(user =>
-    user.username.toLowerCase() === ADMIN_NAME
-  );
+function init() {
+  saveDatabase();
 
-  if (!admin) {
-    toast("Admin account could not be found.");
-    return;
-  }
+  document.getElementById("createAccountBtn").addEventListener("click", () => {
+    createAccount(document.getElementById("usernameInput").value);
+  });
 
-  admin.verified = true;
-  admin.banned = false;
-  currentUserId = admin.id;
+  document.getElementById("usernameInput").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      createAccount(document.getElementById("usernameInput").value);
+    }
+  });
 
-  save();
-  closeModal("authModal");
-  updateAccountButtons();
-  goTo("admin");
-  toast("Welcome to the Admin Dashboard.");
-});
+  document.getElementById("adminLoginBtn").addEventListener("click", loginOfficial);
+  document.getElementById("logoutBtn").addEventListener("click", logout);
+  document.getElementById("publishBtn").addEventListener("click", createPost);
 
-function openAccount() {
-  if (currentUser()) {
+  document.getElementById("topProfileBtn").addEventListener("click", () => {
+    viewingProfile = null;
     goTo("profile");
-  } else {
-    openModal("authModal");
-  }
-}
-
-$("#accountButton").addEventListener("click", openAccount);
-$("#topAccountButton").addEventListener("click", openAccount);
-
-$("#settingsSwitch").addEventListener("click", () => {
-  currentUserId = null;
-  updateAccountButtons();
-  openModal("authModal");
-});
-
-$("#logoutButton").addEventListener("click", () => {
-  currentUserId = null;
-  updateAccountButtons();
-  goTo("home");
-  toast("Logged out.");
-});
-
-$("#searchInput").addEventListener("input", event => {
-  const query = event.target.value.trim().toLowerCase();
-
-  const results = db.posts.filter(post => {
-    const author = getUser(post.userId);
-
-    return (
-      post.text.toLowerCase().includes(query) ||
-      author?.username.toLowerCase().includes(query) ||
-      author?.displayName.toLowerCase().includes(query)
-    );
   });
 
-  if (query) {
-    $$(".page").forEach(page => page.hidden = true);
-    $("#page-explore").hidden = false;
-    activePage = "explore";
-    renderFeed($("#exploreFeed"), results);
-  } else {
-    goTo("home");
-  }
-});
-
-$("#exportButton").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(db, null, 2)], {
-    type: "application/json"
+  document.querySelectorAll("[data-page]").forEach(button => {
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      viewingProfile = null;
+      goTo(button.dataset.page);
+    });
   });
 
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  document.getElementById("searchInput").addEventListener("input", renderExplore);
 
-  link.href = url;
-  link.download = "loop-backup.json";
-  link.click();
+  document.getElementById("feed").addEventListener("click", handlePostAction);
+  document.getElementById("exploreFeed").addEventListener("click", handlePostAction);
+  document.getElementById("savedFeed").addEventListener("click", handlePostAction);
+  document.getElementById("profileContent").addEventListener("click", handlePostAction);
 
-  URL.revokeObjectURL(url);
-});
-
-$("#importInput").addEventListener("change", event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-
-  reader.onload = () => {
-    try {
-      const imported = JSON.parse(reader.result);
-
-      if (
-        !imported ||
-        !Array.isArray(imported.users) ||
-        !Array.isArray(imported.posts)
-      ) {
-        throw new Error("Invalid backup");
-      }
-
-      if (!confirm("Replace your current Loop data with this backup?")) {
-        event.target.value = "";
-        return;
-      }
-
-      db = imported;
-      currentUserId = null;
-      load();
-      updateAccountButtons();
-      goTo("home");
-      toast("Backup imported.");
-    } catch (error) {
-      console.error(error);
-      toast("That backup file is invalid.");
-    }
-
-    event.target.value = "";
-  };
-
-  reader.onerror = () => toast("Could not read backup file.");
-  reader.readAsText(file);
-});
-
-function initialize() {
-  load();
-  updateAccountButtons();
-  goTo("home");
-}
-
-initialize();
-(() => {
-  const bots = {
-    byte: {
-      name: "Byte",
-      replies: [
-        "Hey! What's up?",
-        "Interesting. Tell me more.",
-        "I see what you mean.",
-        "That's pretty cool!",
-        "What are you working on?"
-      ]
-    },
-    zara: {
-      name: "Zara",
-      replies: [
-        "Hey! How's it going?",
-        "Really? That's interesting!",
-        "I didn't know that!",
-        "What happened next?",
-        "That's cool!"
-      ]
-    },
-    glitch: {
-      name: "Glitch",
-      replies: [
-        "Hey!",
-        "What's happening?",
-        "Interesting!",
-        "Tell me more about that.",
-        "Nice!"
-      ]
-    }
-  };
-
-  const STORAGE = "loop_bot_chats_11";
-  let selectedBot = null;
-
-  let conversations;
-  try {
-    conversations = JSON.parse(localStorage.getItem(STORAGE)) || {};
-  } catch {
-    conversations = {};
-  }
-
-  const panel = document.getElementById("loopBotsPanel");
-  const messages = document.getElementById("loopBotMessages");
-  const input = document.getElementById("loopBotInput");
-
-  if (!panel || !messages || !input) return;
-
-  function save() {
-    localStorage.setItem(STORAGE, JSON.stringify(conversations));
-  }
-
-  function isLoopAccount() {
-    try {
-      const db = JSON.parse(localStorage.getItem("loop_1_0_fixed"));
-      const currentId = db?.currentUserId;
-      const user = db?.users?.find(u => u.id === currentId);
-      return user?.username?.toLowerCase() === "loop";
-    } catch {
-      return false;
-    }
-  }
-
-  function addMessage(botId, sender, message, shocked = false) {
-    conversations[botId] ||= [];
-    conversations[botId].push({
-      sender,
-      message,
-      shocked,
-      time: Date.now()
-    });
-    save();
-    renderMessages();
-  }
-
-  function renderMessages() {
-    if (!selectedBot) return;
-
-    const chat = conversations[selectedBot] || [];
-    messages.replaceChildren();
-
-    if (!chat.length) {
-      const empty = document.createElement("p");
-      empty.className = "bot-empty";
-      empty.textContent = "Say hello to start a conversation.";
-      messages.appendChild(empty);
-      return;
-    }
-
-    chat.forEach(item => {
-      const bubble = document.createElement("div");
-      bubble.className =
-        "loop-bot-message" +
-        (item.sender === "user" ? " user" : "") +
-        (item.shocked ? " shocked" : "");
-
-      const name = document.createElement("strong");
-      name.textContent = item.sender === "user"
-        ? (isLoopAccount() ? "@loop" : "You")
-        : bots[selectedBot].name + " · BOT";
-
-      const content = document.createElement("div");
-      content.textContent = item.message;
-
-      bubble.append(name, content);
-      messages.appendChild(bubble);
-    });
-
-    messages.scrollTop = messages.scrollHeight;
-  }
-
-  function botReply(botId, userMessage) {
-    const text = userMessage.toLowerCase();
-    const official = isLoopAccount();
-
-    let reply;
-
-    if (official) {
-      const reactions = [
-        "WAIT... @loop JUST MESSAGED ME?!",
-        "NO WAY. THE OFFICIAL @loop ACCOUNT!",
-        "HOLD ON, IS THIS REALLY @loop?!",
-        "WAIT WHAT?! @loop IS ACTUALLY HERE!",
-        "I'M TALKING TO THE OFFICIAL ACCOUNT?!"
-      ];
-      reply = reactions[Math.floor(Math.random() * reactions.length)];
-    } else if (text.includes("hello") || text.includes("hi")) {
-      reply = "Hey! How are you?";
-    } else if (text.includes("how are you")) {
-      reply = "I'm doing well! How about you?";
-    } else if (text.includes("loop")) {
-      reply = "Oh, Loop! What's happening there?";
-    } else {
-      const options = bots[botId].replies;
-      reply = options[Math.floor(Math.random() * options.length)];
-    }
-
-    setTimeout(() => addMessage(botId, "bot", reply, official), 650);
-  }
-
-  document.getElementById("loopBotsButton").onclick = () => {
-    panel.classList.remove("hidden");
-  };
-
-  document.getElementById("loopBotsClose").onclick = () => {
-    panel.classList.add("hidden");
-  };
+  document.getElementById("adminUsers").addEventListener("click", handleAdminAction);
+  document.getElementById("adminPosts").addEventListener("click", handleAdminAction);
 
   document.querySelectorAll("[data-bot]").forEach(button => {
-    button.addEventListener("click", () => {
-      selectedBot = button.dataset.bot;
-      renderMessages();
-      input.focus();
-    });
+    button.addEventListener("click", () => chooseBot(button.dataset.bot));
   });
 
-  document.getElementById("loopBotForm").addEventListener("submit", event => {
-    event.preventDefault();
+  document.getElementById("chatForm").addEventListener("submit", sendBotMessage);
 
-    if (!selectedBot) {
-      messages.textContent = "Choose a bot first.";
-      return;
-    }
+  if (currentUser() && currentUser().banned) {
+    db.currentUserId = null;
+    saveDatabase();
+  }
 
-    const message = input.value.trim();
-    if (!message) return;
+  if (!currentUser()) {
+    showLogin();
+  } else {
+    hideLogin();
+    renderAll();
+  }
+}
 
-    addMessage(selectedBot, "user", message);
-    input.value = "";
-    botReply(selectedBot, message);
-  });
-})();
+init();
