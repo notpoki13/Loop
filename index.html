@@ -9,101 +9,99 @@
 </head>
 <body>
 
-  <header class="topbar">
-    <a class="logo" href="#" id="homeButton">LOOP<span>.</span></a>
+<header class="topbar">
+  <a class="logo" href="#" id="homeButton">LOOP<span>.</span></a>
+  <input id="searchInput" class="search" type="search"
+    placeholder="Search creators or videos...">
 
-    <input id="searchInput" class="search" type="search"
-      placeholder="Search creators or captions...">
+  <div class="account-controls">
+    <span id="accountLabel">Guest</span>
+    <button id="openAuth" class="button secondary">Login / Sign up</button>
+    <button id="logoutButton" class="button secondary" hidden>Logout</button>
+    <button id="openUpload" class="button primary">+ Create</button>
+  </div>
+</header>
 
-    <div class="account-controls">
-      <span id="accountLabel">Guest</span>
-      <button id="openAuth" class="button secondary">Login / Sign up</button>
-      <button id="logoutButton" class="button secondary" hidden>Logout</button>
-      <button id="openUpload" class="button primary">+ Create</button>
-    </div>
-  </header>
+<div class="app-layout">
+  <aside class="sidebar">
+    <button class="nav-item active" data-page="For You">For You</button>
+    <button class="nav-item" data-page="Following">Following</button>
+    <button class="nav-item" data-page="Discover">Discover</button>
+    <button class="nav-item" data-page="Bookmarks">Bookmarks</button>
+    <button class="nav-item" data-page="Profile">My Profile</button>
+  </aside>
 
-  <div class="app-layout">
-    <aside class="sidebar">
-      <button class="nav-item active" data-page="For You">For You</button>
-      <button class="nav-item" data-page="Following">Following</button>
-      <button class="nav-item" data-page="Discover">Discover</button>
-      <button class="nav-item" data-page="Bookmarks">Bookmarks</button>
-      <button class="nav-item" data-page="Profile">My Profile</button>
-    </aside>
-
-    <main class="main-content">
-      <div class="feed-heading">
-        <div>
-          <p class="eyebrow">YOUR VIDEO COMMUNITY</p>
-          <h1 id="pageTitle">For You</h1>
-        </div>
-        <span class="demo-label">BETA</span>
+  <main class="main-content">
+    <div class="feed-heading">
+      <div>
+        <p class="eyebrow">YOUR VIDEO COMMUNITY</p>
+        <h1 id="pageTitle">For You</h1>
       </div>
-
-      <section id="feed" class="feed"></section>
-      <section id="profilePage" class="profile-page" hidden></section>
-    </main>
-  </div>
-
-  <nav class="mobile-nav">
-    <button data-page="For You">Home</button>
-    <button data-page="Discover">Discover</button>
-    <button id="mobileCreate">Create</button>
-    <button data-page="Bookmarks">Saved</button>
-    <button data-page="Profile">Profile</button>
-  </nav>
-
-  <!-- Authentication modal -->
-  <div class="modal" id="authModal">
-    <div class="modal-content">
-      <button class="close-button" data-close="authModal">×</button>
-      <p class="eyebrow">WELCOME TO LOOP</p>
-      <h2 id="authTitle">Welcome back</h2>
-      <p id="authDescription" class="muted">Login to continue.</p>
-
-      <div id="signupFields" hidden>
-        <label for="authUsername">Username</label>
-        <input id="authUsername" maxlength="24" placeholder="Choose a username">
-      </div>
-
-      <label for="authEmail">Email</label>
-      <input id="authEmail" type="email" placeholder="Your email">
-
-      <label for="authPassword">Password</label>
-      <input id="authPassword" type="password" placeholder="Your password">
-
-      <button id="authSubmit" class="button primary full">Login</button>
-      <button id="switchAuth" class="text-button">Don't have an account? Sign up</button>
-      <p id="authMessage" class="message" aria-live="polite"></p>
-      <p class="tiny-note">Demo accounts are stored only in this browser. Do not use a real password.</p>
+      <span class="demo-label">BETA 0.3</span>
     </div>
-  </div>
 
-  <!-- Upload modal -->
-  <div class="modal" id="uploadModal">
-    <div class="modal-content">
-      <button class="close-button" data-close="uploadModal">×</button>
-      <p class="eyebrow">SHARE SOMETHING</p>
-      <h2>Create a post</h2>
+    <section id="feed" class="feed"></section>
+    <section id="profilePage" class="profile-page" hidden></section>
+  </main>
+</div>
 
-      <label for="creatorName">Display name</label>
-      <input id="creatorName" maxlength="30" placeholder="Your creator name">
+<nav class="mobile-nav">
+  <button data-page="For You">Home</button>
+  <button data-page="Following">Following</button>
+  <button id="mobileCreate">Create</button>
+  <button data-page="Bookmarks">Saved</button>
+  <button data-page="Profile">Profile</button>
+</nav>
 
-      <label for="videoCaption">Caption</label>
-      <textarea id="videoCaption" maxlength="220" placeholder="Write a caption..."></textarea>
+<!-- Authentication -->
+<div class="modal" id="authModal">
+  <div class="modal-content">
+    <button class="close-button" data-close="authModal">×</button>
+    <p class="eyebrow">WELCOME TO LOOP</p>
+    <h2 id="authTitle">Welcome back</h2>
+    <p id="authDescription" class="muted">Login to continue.</p>
 
-      <label for="videoFile">Choose a video</label>
-      <input id="videoFile" type="file" accept="video/*">
-
-      <p class="tiny-note">Uploads are temporary browser previews. They are not shared online.</p>
-      <button id="publishButton" class="button primary full">Publish post</button>
-      <p id="uploadMessage" class="message"></p>
+    <div id="signupFields" hidden>
+      <label for="authUsername">Username</label>
+      <input id="authUsername" maxlength="24" placeholder="Choose a username">
     </div>
+
+    <label for="authEmail">Email</label>
+    <input id="authEmail" type="email" placeholder="Your email">
+
+    <label for="authPassword">Password</label>
+    <input id="authPassword" type="password" placeholder="Your password">
+
+    <button id="authSubmit" class="button primary full">Login</button>
+    <button id="switchAuth" class="text-button">Don't have an account? Sign up</button>
+    <p id="authMessage" class="message"></p>
+    <p class="tiny-note">Demo accounts are stored only in this browser. Don't use a real password.</p>
   </div>
+</div>
 
-  <div id="toast" class="toast"></div>
+<!-- Upload -->
+<div class="modal" id="uploadModal">
+  <div class="modal-content">
+    <button class="close-button" data-close="uploadModal">×</button>
+    <p class="eyebrow">SHARE SOMETHING</p>
+    <h2>Create a post</h2>
 
-  <script src="script.js"></script>
+    <label for="creatorName">Display name</label>
+    <input id="creatorName" maxlength="30" placeholder="Your creator name">
+
+    <label for="videoCaption">Caption</label>
+    <textarea id="videoCaption" maxlength="220" placeholder="Write a caption..."></textarea>
+
+    <label for="videoFile">Choose a video</label>
+    <input id="videoFile" type="file" accept="video/*">
+
+    <p class="tiny-note">Video previews are temporary and stay in this browser session.</p>
+    <button id="publishButton" class="button primary full">Publish post</button>
+    <p id="uploadMessage" class="message"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="script.js"></script>
 </body>
 </html>
