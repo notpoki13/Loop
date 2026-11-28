@@ -3,13 +3,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101110">
-  <title>Loop - Your world. Your loop.</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101310">
+  <title>Loop | Your world. Your loop.</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app">
+  <div class="layout">
     <aside class="sidebar">
       <a class="logo" href="#" data-page="home">loop<span>.</span></a>
 
@@ -19,93 +19,100 @@
         <button data-page="following">♡ <span>Following</span></button>
         <button data-page="saved">▣ <span>Saved</span></button>
         <button data-page="notifications">♧ <span>Notifications</span></button>
-        <button data-page="profile">◎ <span>My Profile</span></button>
-        <button data-page="admin" id="adminNav" hidden>⚙ <span>Admin Dashboard</span></button>
+        <button data-page="profile">◎ <span>Profile</span></button>
+        <button data-page="admin" id="adminNav" hidden>⚙ <span>Admin</span></button>
       </nav>
 
       <div class="sidebar-bottom">
         <button data-page="settings">⚙ <span>Settings</span></button>
-        <button id="profileButton">Sign in</button>
+        <button id="accountButton">Sign in</button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <div class="mobile-logo">loop<span>.</span></div>
-        <input id="searchInput" placeholder="Search Loop..." autocomplete="off">
-        <button id="openAuth" class="small-button">Sign in</button>
+        <a class="mobile-logo" href="#" data-page="home">loop<span>.</span></a>
+        <input id="searchInput" type="search" placeholder="Search posts and people...">
+        <button id="topAccountButton">Sign in</button>
       </header>
 
-      <section id="page-home" class="page">
-        <h1>Your world. Your loop.</h1>
-        <p class="muted">See what's happening around Loop.</p>
+      <section class="page" id="page-home">
+        <h1>Home</h1>
+        <p class="muted">Your world. Your loop.</p>
 
         <div class="composer">
           <textarea id="postText" maxlength="1000" placeholder="What's happening?"></textarea>
           <div class="composer-bottom">
-            <label class="upload-label">＋ Photo <input id="postImage" type="file" accept="image/*" hidden></label>
-            <button id="publishPost" class="primary">Post</button>
+            <label class="upload-label">＋ Add photo
+              <input id="postImage" type="file" accept="image/*" hidden>
+            </label>
+            <button class="primary" id="publishButton">Post</button>
           </div>
-          <p id="uploadName" class="muted"></p>
+          <p id="imageName" class="muted small"></p>
         </div>
 
-        <div id="feed"></div>
+        <div id="homeFeed"></div>
       </section>
 
-      <section id="page-explore" class="page" hidden>
+      <section class="page" id="page-explore" hidden>
         <h1>Explore</h1>
-        <p class="muted">Discover people and posts.</p>
+        <p class="muted">Discover posts from around Loop.</p>
         <div id="exploreFeed"></div>
       </section>
 
-      <section id="page-following" class="page" hidden>
+      <section class="page" id="page-following" hidden>
         <h1>Following</h1>
         <div id="followingFeed"></div>
       </section>
 
-      <section id="page-saved" class="page" hidden>
+      <section class="page" id="page-saved" hidden>
         <h1>Saved posts</h1>
         <div id="savedFeed"></div>
       </section>
 
-      <section id="page-notifications" class="page" hidden>
+      <section class="page" id="page-notifications" hidden>
         <h1>Notifications</h1>
-        <div id="notificationsList"></div>
+        <div id="notificationList"></div>
       </section>
 
-      <section id="page-profile" class="page" hidden>
+      <section class="page" id="page-profile" hidden>
         <div id="profileContent"></div>
       </section>
 
-      <section id="page-settings" class="page" hidden>
+      <section class="page" id="page-settings" hidden>
         <h1>Settings</h1>
         <div class="panel">
           <h3>Account</h3>
-          <button id="editProfile">Edit profile</button>
-          <button id="switchProfile">Switch local profile</button>
-          <button id="exportData">Export backup</button>
-          <label class="upload-label">Import backup <input id="importData" type="file" accept=".json" hidden></label>
+          <button id="settingsEdit">Edit profile</button>
+          <button id="settingsSwitch">Switch profile</button>
+          <button id="exportButton">Export backup</button>
+          <label class="upload-label">Import backup
+            <input id="importInput" type="file" accept=".json" hidden>
+          </label>
           <button id="logoutButton" class="danger">Log out</button>
         </div>
         <div class="panel">
           <h3>About Loop</h3>
-          <p class="muted">Loop 1.0 · Your world. Your loop.</p>
-          <p class="muted">This GitHub Pages edition stores data locally in your browser.</p>
+          <p class="muted">Loop 1.0</p>
+          <p class="muted">Your world. Your loop.</p>
         </div>
       </section>
 
-      <section id="page-admin" class="page" hidden>
+      <section class="page" id="page-admin" hidden>
         <h1>Admin Dashboard</h1>
-        <p class="muted">Loop administration</p>
+        <p class="muted">Manage this local Loop demo.</p>
+
         <div class="stats">
-          <div class="stat"><strong id="statUsers">0</strong><span>Accounts</span></div>
-          <div class="stat"><strong id="statPosts">0</strong><span>Posts</span></div>
-          <div class="stat"><strong id="statReports">0</strong><span>Reports</span></div>
+          <div class="stat"><strong id="userCount">0</strong><span>Users</span></div>
+          <div class="stat"><strong id="postCount">0</strong><span>Posts</span></div>
+          <div class="stat"><strong id="reportCount">0</strong><span>Reports</span></div>
         </div>
+
         <div class="panel">
-          <h2>Account management</h2>
+          <h2>Users</h2>
           <div id="adminUsers"></div>
         </div>
+
         <div class="panel">
           <h2>Reported posts</h2>
           <div id="adminReports"></div>
@@ -126,13 +133,15 @@
     <div class="modal-card">
       <button class="close" data-close="authModal">×</button>
       <h2>Welcome to Loop</h2>
-      <p class="muted">Create a local profile or switch profiles.</p>
-      <input id="authUsername" placeholder="Username" maxlength="20">
-      <input id="authDisplay" placeholder="Display name" maxlength="40">
-      <button id="createAccount" class="primary full">Create / Switch profile</button>
+      <p class="muted">Create a local profile or switch accounts.</p>
+      <label>Username</label>
+      <input id="usernameInput" maxlength="20" placeholder="e.g. notpoki13">
+      <label>Display name</label>
+      <input id="displayInput" maxlength="40" placeholder="Your display name">
+      <button id="createAccount" class="primary full">Create / Switch account</button>
       <div class="divider"></div>
-      <button id="adminLoginButton" class="full">Continue as @loop Admin</button>
-      <p class="tiny muted">Local demo only. There is no secure password login.</p>
+      <button id="adminLogin" class="full">Continue as @loop Admin</button>
+      <p class="small muted">No password is used in this local demo.</p>
     </div>
   </div>
 
@@ -140,8 +149,10 @@
     <div class="modal-card">
       <button class="close" data-close="editModal">×</button>
       <h2>Edit profile</h2>
-      <input id="editDisplay" placeholder="Display name" maxlength="40">
-      <textarea id="editBio" placeholder="Your bio" maxlength="160"></textarea>
+      <label>Display name</label>
+      <input id="editDisplay" maxlength="40">
+      <label>Bio</label>
+      <textarea id="editBio" maxlength="160"></textarea>
       <button id="saveProfile" class="primary full">Save changes</button>
     </div>
   </div>
@@ -150,9 +161,9 @@
     <div class="modal-card">
       <button class="close" data-close="commentsModal">×</button>
       <h2>Comments</h2>
-      <div id="commentsList"></div>
-      <input id="commentInput" placeholder="Write a comment..." maxlength="300">
-      <button id="sendComment" class="primary full">Comment</button>
+      <div id="commentList"></div>
+      <input id="commentInput" maxlength="300" placeholder="Write a comment...">
+      <button id="sendComment" class="primary full">Send comment</button>
     </div>
   </div>
 
