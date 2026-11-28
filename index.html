@@ -10,44 +10,43 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="logo" href="#" onclick="goHome()">loop<span>.</span></a>
+    <a class="logo" href="#" onclick="goHome();return false">loop<span>.</span></a>
     <div class="top-actions">
-      <button onclick="showNotifications()" class="icon-btn">♧</button>
-      <button id="headerAvatar" class="avatar" onclick="showProfile()">?</button>
+      <button class="icon-btn" onclick="showNotifications()" aria-label="Notifications">♧</button>
+      <button class="avatar small" id="headerAvatar" onclick="showProfile()">?</button>
     </div>
   </header>
 
   <main>
     <aside class="sidebar">
-      <button onclick="goHome()">⌂ For You</button>
-      <button onclick="showFollowing()">♡ Following</button>
-      <button onclick="showDiscover()">⌕ Discover</button>
-      <button onclick="showNotifications()">♧ Notifications</button>
-      <button onclick="showProfile()">◉ My Profile</button>
-      <button onclick="showSettings()">⚙ Settings</button>
+      <button onclick="goHome()">⌂ <span>For You</span></button>
+      <button onclick="showFollowing()">♡ <span>Following</span></button>
+      <button onclick="showDiscover()">⌕ <span>Discover</span></button>
+      <button onclick="showNotifications()">♧ <span>Notifications</span></button>
+      <button onclick="showProfile()">◉ <span>My Profile</span></button>
+      <button onclick="showSettings()">⚙ <span>Settings</span></button>
       <button class="create-btn" onclick="openUpload()">＋ Create post</button>
     </aside>
 
     <section class="content">
-      <div id="pageTitle">
-        <h1>For You</h1>
-        <p>Your corner of the internet.</p>
-      </div>
+      <div id="pageTitle" class="page-heading"></div>
 
       <div class="search-area">
-        <input id="searchInput" placeholder="Search creators and posts..." oninput="searchContent(this.value)">
+        <input id="searchInput" type="search"
+          placeholder="Search creators and posts..."
+          oninput="searchContent(this.value)">
       </div>
 
-      <div id="app"></div>
+      <div id="app" aria-live="polite"></div>
     </section>
   </main>
 
   <nav class="mobile-nav">
-    <button onclick="goHome()">⌂</button>
-    <button onclick="showFollowing()">♡</button>
-    <button onclick="openUpload()">＋</button>
-    <button onclick="showDiscover()">⌕</button>
-    <button onclick="showProfile()">◉</button>
+    <button onclick="goHome()" aria-label="For You">⌂</button>
+    <button onclick="showFollowing()" aria-label="Following">♡</button>
+    <button onclick="openUpload()" aria-label="Create">＋</button>
+    <button onclick="showDiscover()" aria-label="Discover">⌕</button>
+    <button onclick="showProfile()" aria-label="Profile">◉</button>
   </nav>
 
   <div class="modal" id="uploadModal">
@@ -55,11 +54,12 @@
       <button class="close" onclick="closeModal('uploadModal')">×</button>
       <h2>Create a post</h2>
       <textarea id="postCaption" placeholder="What's happening?"></textarea>
-      <label class="upload-file">Choose video
+      <label class="upload-file">
+        Choose a video
         <input type="file" id="postVideo" accept="video/*">
       </label>
       <p id="fileName" class="muted">No video selected</p>
-      <button class="primary" onclick="createPost()">Publish</button>
+      <button class="primary" onclick="createPost()">Publish post</button>
     </div>
   </div>
 
@@ -67,8 +67,8 @@
     <div class="modal-box">
       <button class="close" onclick="closeModal('authModal')">×</button>
       <h2 id="authTitle">Welcome to Loop</h2>
-      <input id="authUsername" placeholder="Username">
-      <input id="authPassword" type="password" placeholder="Password">
+      <input id="authUsername" placeholder="Username" autocomplete="username">
+      <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
       <button class="primary" onclick="authenticate()">Continue</button>
       <button class="text-btn" onclick="toggleAuthMode()" id="authSwitch">Need an account? Sign up</button>
       <p class="muted">Demo accounts are stored only in this browser. Do not use a real password.</p>
@@ -85,7 +85,19 @@
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div class="modal" id="commentsModal">
+    <div class="modal-box">
+      <button class="close" onclick="closeModal('commentsModal')">×</button>
+      <h2>Comments</h2>
+      <div id="commentsList"></div>
+      <div class="comment-box">
+        <input id="commentInput" placeholder="Write a comment...">
+        <button class="primary" onclick="submitComment()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
   <script src="script.js"></script>
 </body>
 </html>
