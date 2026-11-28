@@ -910,3 +910,177 @@ function initialize() {
 }
 
 initialize();
+(() => {
+  const bots = {
+    byte: {
+      name: "Byte",
+      replies: [
+        "Hey! What's up?",
+        "Interesting. Tell me more.",
+        "I see what you mean.",
+        "That's pretty cool!",
+        "What are you working on?"
+      ]
+    },
+    zara: {
+      name: "Zara",
+      replies: [
+        "Hey! How's it going?",
+        "Really? That's interesting!",
+        "I didn't know that!",
+        "What happened next?",
+        "That's cool!"
+      ]
+    },
+    glitch: {
+      name: "Glitch",
+      replies: [
+        "Hey!",
+        "What's happening?",
+        "Interesting!",
+        "Tell me more about that.",
+        "Nice!"
+      ]
+    }
+  };
+
+  const STORAGE = "loop_bot_chats_11";
+  let selectedBot = null;
+
+  let conversations;
+  try {
+    conversations = JSON.parse(localStorage.getItem(STORAGE)) || {};
+  } catch {
+    conversations = {};
+  }
+
+  const panel = document.getElementById("loopBotsPanel");
+  const messages = document.getElementById("loopBotMessages");
+  const input = document.getElementById("loopBotInput");
+
+  if (!panel || !messages || !input) return;
+
+  function save() {
+    localStorage.setItem(STORAGE, JSON.stringify(conversations));
+  }
+
+  function isLoopAccount() {
+    try {
+      const db = JSON.parse(localStorage.getItem("loop_1_0_fixed"));
+      const currentId = db?.currentUserId;
+      const user = db?.users?.find(u => u.id === currentId);
+      return user?.username?.toLowerCase() === "loop";
+    } catch {
+      return false;
+    }
+  }
+
+  function addMessage(botId, sender, message, shocked = false) {
+    conversations[botId] ||= [];
+    conversations[botId].push({
+      sender,
+      message,
+      shocked,
+      time: Date.now()
+    });
+    save();
+    renderMessages();
+  }
+
+  function renderMessages() {
+    if (!selectedBot) return;
+
+    const chat = conversations[selectedBot] || [];
+    messages.replaceChildren();
+
+    if (!chat.length) {
+      const empty = document.createElement("p");
+      empty.className = "bot-empty";
+      empty.textContent = "Say hello to start a conversation.";
+      messages.appendChild(empty);
+      return;
+    }
+
+    chat.forEach(item => {
+      const bubble = document.createElement("div");
+      bubble.className =
+        "loop-bot-message" +
+        (item.sender === "user" ? " user" : "") +
+        (item.shocked ? " shocked" : "");
+
+      const name = document.createElement("strong");
+      name.textContent = item.sender === "user"
+        ? (isLoopAccount() ? "@loop" : "You")
+        : bots[selectedBot].name + " · BOT";
+
+      const content = document.createElement("div");
+      content.textContent = item.message;
+
+      bubble.append(name, content);
+      messages.appendChild(bubble);
+    });
+
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function botReply(botId, userMessage) {
+    const text = userMessage.toLowerCase();
+    const official = isLoopAccount();
+
+    let reply;
+
+    if (official) {
+      const reactions = [
+        "WAIT... @loop JUST MESSAGED ME?!",
+        "NO WAY. THE OFFICIAL @loop ACCOUNT!",
+        "HOLD ON, IS THIS REALLY @loop?!",
+        "WAIT WHAT?! @loop IS ACTUALLY HERE!",
+        "I'M TALKING TO THE OFFICIAL ACCOUNT?!"
+      ];
+      reply = reactions[Math.floor(Math.random() * reactions.length)];
+    } else if (text.includes("hello") || text.includes("hi")) {
+      reply = "Hey! How are you?";
+    } else if (text.includes("how are you")) {
+      reply = "I'm doing well! How about you?";
+    } else if (text.includes("loop")) {
+      reply = "Oh, Loop! What's happening there?";
+    } else {
+      const options = bots[botId].replies;
+      reply = options[Math.floor(Math.random() * options.length)];
+    }
+
+    setTimeout(() => addMessage(botId, "bot", reply, official), 650);
+  }
+
+  document.getElementById("loopBotsButton").onclick = () => {
+    panel.classList.remove("hidden");
+  };
+
+  document.getElementById("loopBotsClose").onclick = () => {
+    panel.classList.add("hidden");
+  };
+
+  document.querySelectorAll("[data-bot]").forEach(button => {
+    button.addEventListener("click", () => {
+      selectedBot = button.dataset.bot;
+      renderMessages();
+      input.focus();
+    });
+  });
+
+  document.getElementById("loopBotForm").addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (!selectedBot) {
+      messages.textContent = "Choose a bot first.";
+      return;
+    }
+
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMessage(selectedBot, "user", message);
+    input.value = "";
+    botReply(selectedBot, message);
+  });
+})();
