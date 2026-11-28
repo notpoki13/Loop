@@ -1,129 +1,26 @@
 
+"use strict";
+
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
-const STORAGE_KEY = "loop_1_0_database";
-const ADMIN_USERNAME = "loop";
+const STORAGE_KEY = "loop_1_0_fixed";
+const ADMIN_NAME = "loop";
 
 let db;
 let currentUserId = null;
+let activePage = "home";
 let activeCommentPost = null;
 let selectedImage = "";
-let toastTimer;
+let toastTimer = null;
 
-const starterUsers = [
-  {
-    id: "u_loop_admin",
-    username: "loop",
-    displayName: "Loop",
-    bio: "Official Loop account.",
-    role: "admin",
-    verified: true,
-    banned: false,
-    following: [],
-    createdAt: Date.now()
-  },
-  {
-    id: "u_welcome",
-    username: "welcome",
-    displayName: "Welcome to Loop",
-    bio: "Your world. Your loop.",
-    role: "user",
-    verified: true,
-    banned: false,
-    following: [],
-    createdAt: Date.now()
-  }
-];
-
-const starterPosts = [
-  {
-    id: "p_welcome",
-    userId: "u_welcome",
-    text: "Welcome to Loop! Share your moments, discover new people, and make your own loop.",
-    image: "",
-    likes: [],
-    comments: [],
-    reports: [],
-    createdAt: Date.now()
-  }
-];
-
-function loadData() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    db = saved ? JSON.parse(saved) : null;
-  } catch {
-    db = null;
-  }
-
-  if (!db || !Array.isArray(db.users) || !Array.isArray(db.posts)) {
-    db = {
-      users: structuredClone(starterUsers),
-      posts: structuredClone(starterPosts),
-      notifications: [],
-      saved: []
-    };
-  }
-
-  db.notifications ||= [];
-  db.saved ||= [];
-
-  // Ensure the official @loop account exists.
-  let admin = db.users.find(user =>
-    user.username?.toLowerCase() === ADMIN_USERNAME
-  );
-
-  if (!admin) {
-    admin = structuredClone(starterUsers[0]);
-    db.users.push(admin);
-  }
-
-  // The @loop username is the local demo admin identity.
-  admin.username = ADMIN_USERNAME;
-  admin.role = "admin";
-  admin.verified = true;
-  admin.banned = false;
-
-  db.users.forEach(user => {
-    user.following ||= [];
-    if (user.id !== admin.id) {
-      user.role = "user";
-    }
-  });
-
-  db.posts.forEach(post => {
-    post.likes ||= [];
-    post.comments ||= [];
-    post.reports ||= [];
-  });
-
-  saveData();
-}
-
-function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-}
-
-function me() {
-  return db.users.find(user => user.id === currentUserId) || null;
-}
-
-function isAdmin() {
-  return me()?.username?.toLowerCase() === ADMIN_USERNAME;
-}
-
-function getUser(id) {
-  return db.users.find(user => user.id === id);
-}
-
-function makeId(prefix) {
+function id(prefix) {
   return prefix + "_" + Date.now().toString(36) +
     Math.random().toString(36).slice(2, 8);
 }
 
-function escapeHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, char => ({
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -132,131 +29,278 @@ function escapeHTML(value = "") {
   })[char]);
 }
 
-function notify(message) {
-  const toast = $("#toast");
-  toast.textContent = message;
-  toast.classList.add("show");
+function toast(message) {
+  const element = $("#toast");
+  element.textContent = message;
+  element.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => element.classList.remove("show"), 2500);
 }
 
-function requireLogin() {
-  if (!me()) {
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    return true;
+  } catch (error) {
+    console.error("Loop storage error:", error);
+    toast("Storage is full. Try removing some photos.");
+    return false;
+  }
+}
+
+function defaultDatabase() {
+  const admin = {
+    id: "loop_official_admin",
+    username: "loop",
+    displayName: "Loop",
+    bio: "The official Loop account.",
+    verified: true,
+    banned: false,
+    following: [],
+    createdAt: Date.now()
+  };
+
+  const welcome = {
+    id: "loop_welcome",
+    username: "welcome",
+    displayName: "Welcome to Loop",
+    bio: "Your world. Your loop.",
+    verified: true,
+    banned: false,
+    following: [],
+    createdAt: Date.now()
+  };
+
+  return {
+    users: [admin, welcome],
+    posts: [{
+      id: "welcome_post",
+      userId: welcome.id,
+      text: "Welcome to Loop! This is your new social space.",
+      image: "",
+      likes: [],
+      comments: [],
+      reports: [],
+      createdAt: Date.now()
+    }],
+    saved: [],
+    notifications: []
+  };
+}
+
+function load() {
+  let stored = null;
+
+  try {
+    stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  } catch (error) {
+    console.warn("Could not read saved Loop data:", error);
+  }
+
+  if (
+    !stored ||
+    !Array.isArray(stored.users) ||
+    !Array.isArray(stored.posts)
+  ) {
+    db = defaultDatabase();
+  } else {
+    db = stored;
+  }
+
+  db.saved = Array.isArray(db.saved) ? db.saved : [];
+  db.notifications = Array.isArray(db.notifications)
+    ? db.notifications : [];
+
+  db.users = db.users.filter(user =>
+    user && typeof user.username === "string" && user.id
+  );
+
+  db.posts = db.posts.filter(post =>
+    post && post.id && post.userId
+  );
+
+  db.users.forEach(user => {
+    user.following = Array.isArray(user.following) ? user.following : [];
+    user.bio = user.bio || "";
+    user.verified = Boolean(user.verified);
+    user.banned = Boolean(user.banned);
+  });
+
+  db.posts.forEach(post => {
+    post.likes = Array.isArray(post.likes) ? post.likes : [];
+    post.comments = Array.isArray(post.comments) ? post.comments : [];
+    post.reports = Array.isArray(post.reports) ? post.reports : [];
+    post.text = post.text || "";
+    post.image = post.image || "";
+  });
+
+  let admin = db.users.find(user =>
+    user.username.toLowerCase() === ADMIN_NAME
+  );
+
+  if (!admin) {
+    admin = defaultDatabase().users[0];
+    db.users.push(admin);
+  }
+
+  admin.username = ADMIN_NAME;
+  admin.verified = true;
+  admin.banned = false;
+
+  save();
+}
+
+function currentUser() {
+  return db.users.find(user => user.id === currentUserId) || null;
+}
+
+function isAdmin() {
+  return currentUser()?.username?.toLowerCase() === ADMIN_NAME;
+}
+
+function getUser(userId) {
+  return db.users.find(user => user.id === userId) || null;
+}
+
+function requireAccount() {
+  const user = currentUser();
+
+  if (!user) {
     openModal("authModal");
-    notify("Sign in first.");
+    toast("Please sign in first.");
     return false;
   }
-  if (me().banned) {
-    notify("This account is banned.");
+
+  if (user.banned) {
+    toast("This account is banned.");
     return false;
   }
+
   return true;
 }
 
-function openModal(id) {
-  $("#" + id).classList.add("open");
+function openModal(name) {
+  $("#" + name).classList.add("open");
 }
 
-function closeModal(id) {
-  $("#" + id).classList.remove("open");
+function closeModal(name) {
+  $("#" + name).classList.remove("open");
 }
 
 $$("[data-close]").forEach(button => {
-  button.addEventListener("click", () => closeModal(button.dataset.close));
+  button.addEventListener("click", () => {
+    closeModal(button.dataset.close);
+  });
 });
 
-function updateShell() {
-  const adminButton = $("#adminNav");
-  adminButton.hidden = !isAdmin();
+function updateAccountButtons() {
+  const user = currentUser();
+  const label = user ? "@" + user.username : "Sign in";
 
-  $("#profileButton").textContent = me()
-    ? "@" + me().username
-    : "Sign in";
-
-  $("#openAuth").textContent = me()
-    ? "@" + me().username
-    : "Sign in";
+  $("#accountButton").textContent = label;
+  $("#topAccountButton").textContent = label;
+  $("#adminNav").hidden = !isAdmin();
 }
 
-function setPage(page) {
+function goTo(page) {
+  const target = $("#page-" + page);
+
+  if (!target) return;
+
   if (page === "admin" && !isAdmin()) {
-    notify("Admin access required.");
+    toast("Admin access required.");
     return;
   }
 
-  if (page === "profile" && !me()) {
+  if (page === "profile" && !currentUser()) {
     openModal("authModal");
     return;
   }
 
-  $$(".page").forEach(section => section.hidden = true);
-  $("#page-" + page).hidden = false;
+  activePage = page;
 
-  $$("[data-page]").forEach(button => {
-    button.classList.toggle("selected", button.dataset.page === page);
+  $$(".page").forEach(section => {
+    section.hidden = section.id !== "page-" + page;
   });
 
   renderPage(page);
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
 }
 
 $$("[data-page]").forEach(button => {
-  button.addEventListener("click", () => setPage(button.dataset.page));
+  button.addEventListener("click", event => {
+    event.preventDefault();
+    goTo(button.dataset.page);
+  });
 });
 
 function renderPage(page) {
-  if (page === "home") renderFeed($("#feed"), db.posts);
+  if (page === "home") renderFeed($("#homeFeed"), db.posts);
   if (page === "explore") renderFeed($("#exploreFeed"), db.posts);
+
   if (page === "following") {
-    const following = me()?.following || [];
-    renderFeed($("#followingFeed"), db.posts.filter(post =>
-      following.includes(post.userId)
-    ));
+    const following = currentUser()?.following || [];
+    renderFeed(
+      $("#followingFeed"),
+      db.posts.filter(post => following.includes(post.userId))
+    );
   }
+
   if (page === "saved") {
-    renderFeed($("#savedFeed"), db.posts.filter(post =>
-      db.saved.some(item =>
-        item.userId === currentUserId && item.postId === post.id
+    renderFeed(
+      $("#savedFeed"),
+      db.posts.filter(post =>
+        db.saved.some(item =>
+          item.userId === currentUserId && item.postId === post.id
+        )
       )
-    ));
+    );
   }
+
   if (page === "notifications") renderNotifications();
   if (page === "profile") renderProfile();
   if (page === "admin") renderAdmin();
 }
 
-function renderFeed(container, posts) {
-  if (!container) return;
-
-  const visible = [...posts]
+function visiblePosts(posts) {
+  return [...posts]
     .filter(post => {
       const author = getUser(post.userId);
       return author && !author.banned;
     })
     .sort((a, b) => b.createdAt - a.createdAt);
+}
 
-  if (!visible.length) {
-    container.innerHTML = '<p class="muted">Nothing to show yet.</p>';
+function renderFeed(container, posts) {
+  if (!container) return;
+
+  const list = visiblePosts(posts);
+
+  if (!list.length) {
+    container.innerHTML = '<p class="muted">Nothing here yet.</p>';
     return;
   }
 
-  container.innerHTML = visible.map(post => {
+  container.innerHTML = list.map(post => {
     const author = getUser(post.userId);
     const liked = post.likes.includes(currentUserId);
     const saved = db.saved.some(item =>
       item.userId === currentUserId && item.postId === post.id
     );
 
+    const canDelete = isAdmin() || post.userId === currentUserId;
+
     return `
       <article class="post">
         <div class="post-header">
-          <div class="avatar">${escapeHTML(author.displayName[0] || "?")}</div>
+          <div class="avatar">${escapeHTML((author.displayName || "?")[0])}</div>
           <div>
             <div class="post-author">
               ${escapeHTML(author.displayName)}
               ${author.verified ? '<span class="verified-badge">✓</span>' : ""}
             </div>
-            <div class="post-time">@${escapeHTML(author.username)} ·
+            <div class="post-time">
+              @${escapeHTML(author.username)} ·
               ${new Date(post.createdAt).toLocaleString()}
             </div>
           </div>
@@ -276,10 +320,10 @@ function renderFeed(container, posts) {
             ${saved ? "Saved" : "Save"}
           </button>
           <button data-action="share" data-id="${post.id}">Share</button>
-          ${me() && post.userId !== currentUserId
+          ${currentUserId && post.userId !== currentUserId
             ? `<button data-action="report" data-id="${post.id}">Report</button>`
             : ""}
-          ${isAdmin() || post.userId === currentUserId
+          ${canDelete
             ? `<button class="danger" data-action="delete" data-id="${post.id}">Delete</button>`
             : ""}
         </div>
@@ -288,90 +332,130 @@ function renderFeed(container, posts) {
   }).join("");
 }
 
-document.addEventListener("click", event => {
+function refreshPage() {
+  renderPage(activePage);
+  updateAccountButtons();
+}
+
+function addNotification(userId, message) {
+  db.notifications.push({
+    id: id("notification"),
+    userId,
+    text: message,
+    createdAt: Date.now()
+  });
+}
+
+document.addEventListener("click", async event => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
 
-  const { action, id } = button.dataset;
-  const post = db.posts.find(item => item.id === id);
+  const action = button.dataset.action;
+  const postId = button.dataset.id;
+  const post = db.posts.find(item => item.id === postId);
+
   if (!post) return;
 
   if (action === "like") {
-    if (!requireLogin()) return;
-    post.likes = post.likes.includes(currentUserId)
-      ? post.likes.filter(id => id !== currentUserId)
-      : [...post.likes, currentUserId];
-    saveData();
-    refreshCurrentPage();
+    if (!requireAccount()) return;
+
+    if (post.likes.includes(currentUserId)) {
+      post.likes = post.likes.filter(userId => userId !== currentUserId);
+    } else {
+      post.likes.push(currentUserId);
+      if (post.userId !== currentUserId) {
+        addNotification(post.userId, "Someone liked your post.");
+      }
+    }
+
+    save();
+    refreshPage();
   }
 
   if (action === "save") {
-    if (!requireLogin()) return;
+    if (!requireAccount()) return;
+
     const index = db.saved.findIndex(item =>
-      item.userId === currentUserId && item.postId === id
+      item.userId === currentUserId && item.postId === postId
     );
-    if (index >= 0) db.saved.splice(index, 1);
-    else db.saved.push({ userId: currentUserId, postId: id });
-    saveData();
-    refreshCurrentPage();
+
+    if (index >= 0) {
+      db.saved.splice(index, 1);
+      toast("Removed from saved.");
+    } else {
+      db.saved.push({ userId: currentUserId, postId });
+      toast("Post saved.");
+    }
+
+    save();
+    refreshPage();
   }
 
   if (action === "comment") {
-    if (!requireLogin()) return;
-    activeCommentPost = id;
+    if (!requireAccount()) return;
+    activeCommentPost = postId;
     renderComments();
     openModal("commentsModal");
   }
 
   if (action === "share") {
-    const shareText = `Check out this post on Loop: ${post.text}`;
-    if (navigator.share) {
-      navigator.share({ title: "Loop", text: shareText }).catch(() => {});
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareText).then(() => notify("Copied!"));
-    } else {
-      notify("Sharing is unavailable in this browser.");
+    const text = "Check out this post on Loop: " + post.text;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Loop", text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        toast("Post text copied.");
+      } else {
+        toast("Sharing isn't available here.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") toast("Could not share this post.");
     }
   }
 
   if (action === "report") {
-    if (!requireLogin()) return;
+    if (!requireAccount()) return;
+
     if (post.reports.includes(currentUserId)) {
-      notify("You already reported this post.");
+      toast("You already reported this post.");
       return;
     }
+
     post.reports.push(currentUserId);
-    saveData();
-    notify("Report saved locally.");
+    save();
+    toast("Report submitted in this browser.");
   }
 
   if (action === "delete") {
-    if (!isAdmin() && post.userId !== currentUserId) return;
+    if (!isAdmin() && post.userId !== currentUserId) {
+      toast("You cannot delete this post.");
+      return;
+    }
+
     if (!confirm("Delete this post?")) return;
-    db.posts = db.posts.filter(item => item.id !== id);
-    db.saved = db.saved.filter(item => item.postId !== id);
-    saveData();
-    refreshCurrentPage();
-    notify("Post deleted.");
+
+    db.posts = db.posts.filter(item => item.id !== postId);
+    db.saved = db.saved.filter(item => item.postId !== postId);
+    save();
+    refreshPage();
+    toast("Post deleted.");
   }
 });
 
-function refreshCurrentPage() {
-  const page = $(".page:not([hidden])");
-  if (page) renderPage(page.id.replace("page-", ""));
-}
-
-$("#publishPost").addEventListener("click", async () => {
-  if (!requireLogin()) return;
+$("#publishButton").addEventListener("click", () => {
+  if (!requireAccount()) return;
 
   const text = $("#postText").value.trim();
+
   if (!text && !selectedImage) {
-    notify("Write something or choose a photo.");
+    toast("Write something or select a photo.");
     return;
   }
 
-  db.posts.push({
-    id: makeId("post"),
+  const post = {
+    id: id("post"),
     userId: currentUserId,
     text,
     image: selectedImage,
@@ -379,38 +463,48 @@ $("#publishPost").addEventListener("click", async () => {
     comments: [],
     reports: [],
     createdAt: Date.now()
-  });
+  };
 
-  $("#postText").value = "";
-  $("#postImage").value = "";
-  $("#uploadName").textContent = "";
-  selectedImage = "";
+  db.posts.push(post);
 
-  saveData();
-  renderFeed($("#feed"), db.posts);
-  notify("Your post is live in this browser.");
-});
-
-$("#postImage").addEventListener("change", event => {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    notify("Choose an image file.");
+  if (!save()) {
+    db.posts.pop();
     return;
   }
 
-  if (file.size > 5 * 1024 * 1024) {
-    notify("Image must be under 5 MB.");
+  $("#postText").value = "";
+  $("#postImage").value = "";
+  $("#imageName").textContent = "";
+  selectedImage = "";
+
+  goTo("home");
+  toast("Post created.");
+});
+
+$("#postImage").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    toast("Please select an image.");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast("Please choose an image smaller than 2 MB.");
     event.target.value = "";
     return;
   }
 
   const reader = new FileReader();
+
   reader.onload = () => {
     selectedImage = reader.result;
-    $("#uploadName").textContent = "Photo selected: " + file.name;
+    $("#imageName").textContent = "Selected: " + file.name;
   };
+
+  reader.onerror = () => toast("Could not read that image.");
   reader.readAsDataURL(file);
 });
 
@@ -418,8 +512,9 @@ function renderComments() {
   const post = db.posts.find(item => item.id === activeCommentPost);
   if (!post) return;
 
-  $("#commentsList").innerHTML = post.comments.map(comment => {
+  $("#commentList").innerHTML = post.comments.map(comment => {
     const author = getUser(comment.userId);
+
     return `
       <div class="comment-item">
         <strong>@${escapeHTML(author?.username || "unknown")}</strong>
@@ -430,130 +525,148 @@ function renderComments() {
 }
 
 $("#sendComment").addEventListener("click", () => {
-  if (!requireLogin()) return;
+  if (!requireAccount()) return;
 
   const text = $("#commentInput").value.trim();
-  if (!text) return;
-
   const post = db.posts.find(item => item.id === activeCommentPost);
-  if (!post) return;
+
+  if (!text || !post) return;
 
   post.comments.push({
-    id: makeId("comment"),
+    id: id("comment"),
     userId: currentUserId,
     text,
     createdAt: Date.now()
   });
 
+  if (post.userId !== currentUserId) {
+    addNotification(post.userId, "Someone commented on your post.");
+  }
+
+  save();
   $("#commentInput").value = "";
-  saveData();
   renderComments();
-  notify("Comment added.");
+  toast("Comment added.");
 });
 
 function renderNotifications() {
-  const items = db.notifications.filter(item =>
-    item.userId === currentUserId
-  ).sort((a, b) => b.createdAt - a.createdAt);
+  const items = db.notifications
+    .filter(item => item.userId === currentUserId)
+    .sort((a, b) => b.createdAt - a.createdAt);
 
-  $("#notificationsList").innerHTML = items.length
-    ? items.map(item => `<div class="panel">${escapeHTML(item.text)}</div>`).join("")
+  $("#notificationList").innerHTML = items.length
+    ? items.map(item => `
+      <div class="panel">
+        ${escapeHTML(item.text)}
+        <p class="small muted">${new Date(item.createdAt).toLocaleString()}</p>
+      </div>
+    `).join("")
     : '<p class="muted">No notifications yet.</p>';
 }
 
 function renderProfile() {
-  const user = me();
+  const user = currentUser();
   if (!user) return;
 
   const posts = db.posts.filter(post => post.userId === user.id);
 
   $("#profileContent").innerHTML = `
     <div class="profile-card">
-      <div class="avatar">${escapeHTML(user.displayName[0] || "?")}</div>
+      <div class="avatar">${escapeHTML((user.displayName || "?")[0])}</div>
       <h1>${escapeHTML(user.displayName)}
         ${user.verified ? '<span class="verified-badge">✓</span>' : ""}
       </h1>
       <p class="muted">@${escapeHTML(user.username)}</p>
-      <p>${escapeHTML(user.bio || "")}</p>
+      <p>${escapeHTML(user.bio)}</p>
       <p>${posts.length} posts · ${user.following.length} following</p>
       <button id="profileEditButton">Edit profile</button>
     </div>
-    <div id="ownPosts"></div>
+    <div id="ownFeed"></div>
   `;
 
-  $("#profileEditButton").addEventListener("click", showEditProfile);
-  renderFeed($("#ownPosts"), posts);
+  $("#profileEditButton").addEventListener("click", showEdit);
+  renderFeed($("#ownFeed"), posts);
 }
 
-function showEditProfile() {
-  if (!me()) return;
-  $("#editDisplay").value = me().displayName;
-  $("#editBio").value = me().bio || "";
+function showEdit() {
+  if (!requireAccount()) return;
+
+  $("#editDisplay").value = currentUser().displayName;
+  $("#editBio").value = currentUser().bio || "";
   openModal("editModal");
 }
 
-$("#editProfile").addEventListener("click", showEditProfile);
+$("#settingsEdit").addEventListener("click", showEdit);
 
 $("#saveProfile").addEventListener("click", () => {
-  if (!requireLogin()) return;
+  if (!requireAccount()) return;
 
   const display = $("#editDisplay").value.trim();
+
   if (!display) {
-    notify("Display name cannot be empty.");
+    toast("Display name cannot be empty.");
     return;
   }
 
-  me().displayName = display;
-  me().bio = $("#editBio").value.trim();
-  saveData();
+  currentUser().displayName = display;
+  currentUser().bio = $("#editBio").value.trim();
+
+  save();
   closeModal("editModal");
-  updateShell();
-  renderProfile();
-  notify("Profile updated.");
+  updateAccountButtons();
+  refreshPage();
+  toast("Profile updated.");
 });
 
 function renderAdmin() {
-  if (!isAdmin()) return;
+  if (!isAdmin()) {
+    goTo("home");
+    return;
+  }
 
-  $("#statUsers").textContent = db.users.length;
-  $("#statPosts").textContent = db.posts.length;
-  $("#statReports").textContent = db.posts.filter(post =>
-    post.reports.length
+  $("#userCount").textContent = db.users.length;
+  $("#postCount").textContent = db.posts.length;
+  $("#reportCount").textContent = db.posts.filter(post =>
+    post.reports.length > 0
   ).length;
 
   $("#adminUsers").innerHTML = db.users.map(user => {
-    const isProtected = user.username.toLowerCase() === ADMIN_USERNAME;
+    const protectedAccount = user.username.toLowerCase() === ADMIN_NAME;
 
     return `
       <div class="admin-user">
         <strong>${escapeHTML(user.displayName)}</strong>
         <span class="muted">@${escapeHTML(user.username)}</span>
         ${user.verified ? '<span class="verified-badge">✓</span>' : ""}
+        <p class="small muted">${user.banned ? "Banned" : "Active"}</p>
         <div class="admin-user-actions">
-          <button data-admin="verify" data-id="${user.id}"
-            ${isProtected ? "disabled" : ""}>
+          <button data-admin-action="verify" data-id="${user.id}"
+            ${protectedAccount ? "disabled" : ""}>
             ${user.verified ? "Remove verification" : "Verify"}
           </button>
-          <button data-admin="ban" data-id="${user.id}"
-            class="danger" ${isProtected ? "disabled" : ""}>
+          <button class="danger" data-admin-action="ban" data-id="${user.id}"
+            ${protectedAccount ? "disabled" : ""}>
             ${user.banned ? "Unban" : "Ban"}
           </button>
         </div>
-        <p class="tiny muted">Status: ${user.banned ? "Banned" : "Active"}</p>
       </div>
     `;
   }).join("");
 
-  const reported = db.posts.filter(post => post.reports.length);
+  const reports = db.posts.filter(post => post.reports.length > 0);
 
-  $("#adminReports").innerHTML = reported.length
-    ? reported.map(post => `
+  $("#adminReports").innerHTML = reports.length
+    ? reports.map(post => `
       <div class="report-item">
         <p>${escapeHTML(post.text || "Image post")}</p>
-        <p class="muted">${post.reports.length} report(s)</p>
+        <p class="muted small">${post.reports.length} report(s)</p>
         <div class="admin-user-actions">
-          <button class="danger" data-admin="deletePost" data-id="${post.id}">Delete post</button>
-          <button data-admin="dismiss" data-id="${post.id}">Dismiss reports</button>
+          <button class="danger" data-admin-action="delete" data-id="${post.id}">
+            Delete post
+          </button>
+          <button data-admin-action="dismiss" data-id="${post.id}">
+            Dismiss reports
+          </button>
         </div>
       </div>
     `).join("")
@@ -561,86 +674,93 @@ function renderAdmin() {
 }
 
 document.addEventListener("click", event => {
-  const button = event.target.closest("[data-admin]");
-  if (!button || !isAdmin()) return;
+  const button = event.target.closest("[data-admin-action]");
+  if (!button) return;
 
-  const action = button.dataset.admin;
-  const id = button.dataset.id;
-  const user = getUser(id);
-
-  if (action === "verify" || action === "ban") {
-    if (!user || user.username.toLowerCase() === ADMIN_USERNAME) return;
-  }
-
-  if (action === "verify") {
-    user.verified = !user.verified;
-    saveData();
-    renderAdmin();
-    notify(user.verified ? "Account verified." : "Verification removed.");
-  }
-
-  if (action === "ban") {
-    user.banned = !user.banned;
-    saveData();
-    renderAdmin();
-    notify(user.banned ? "Account banned locally." : "Account unbanned.");
-  }
-
-  if (action === "deletePost") {
-    db.posts = db.posts.filter(post => post.id !== id);
-    db.saved = db.saved.filter(item => item.postId !== id);
-    saveData();
-    renderAdmin();
-    notify("Post deleted.");
-  }
-
-  if (action === "dismiss") {
-    const post = db.posts.find(item => item.id === id);
-    if (post) post.reports = [];
-    saveData();
-    renderAdmin();
-    notify("Reports dismissed.");
-  }
-});
-
-function createProfile(username, displayName) {
-  username = username.trim().replace(/^@/, "").toLowerCase();
-  displayName = displayName.trim() || username;
-
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    notify("Username must be 3-20 letters, numbers, or underscores.");
+  if (!isAdmin()) {
+    toast("Admin access required.");
     return;
   }
 
-  const existing = db.users.find(user =>
+  const action = button.dataset.adminAction;
+  const targetId = button.dataset.id;
+  const user = getUser(targetId);
+
+  if (action === "verify" || action === "ban") {
+    if (!user || user.username.toLowerCase() === ADMIN_NAME) return;
+
+    if (action === "verify") {
+      user.verified = !user.verified;
+      toast(user.verified ? "User verified." : "Verification removed.");
+    }
+
+    if (action === "ban") {
+      user.banned = !user.banned;
+      toast(user.banned ? "User banned." : "User unbanned.");
+    }
+
+    save();
+    renderAdmin();
+    return;
+  }
+
+  const post = db.posts.find(item => item.id === targetId);
+
+  if (action === "delete" && post) {
+    db.posts = db.posts.filter(item => item.id !== targetId);
+    db.saved = db.saved.filter(item => item.postId !== targetId);
+    save();
+    renderAdmin();
+    toast("Reported post deleted.");
+  }
+
+  if (action === "dismiss" && post) {
+    post.reports = [];
+    save();
+    renderAdmin();
+    toast("Reports dismissed.");
+  }
+});
+
+function createAccount() {
+  let username = $("#usernameInput").value.trim()
+    .replace(/^@/, "").toLowerCase();
+
+  let displayName = $("#displayInput").value.trim();
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    toast("Username must be 3-20 characters: letters, numbers, underscores.");
+    return;
+  }
+
+  if (username === ADMIN_NAME) {
+    toast("Use the official admin access button for @loop.");
+    return;
+  }
+
+  let existing = db.users.find(user =>
     user.username.toLowerCase() === username
   );
 
   if (existing) {
-    currentUserId = existing.id;
     if (existing.banned) {
-      currentUserId = null;
-      notify("This account is banned.");
+      toast("This account is banned.");
       return;
     }
-    closeModal("authModal");
-    updateShell();
-    setPage("home");
-    notify("Switched to @" + username);
-    return;
-  }
 
-  if (username === ADMIN_USERNAME) {
-    notify("That username is reserved.");
+    currentUserId = existing.id;
+    closeModal("authModal");
+    updateAccountButtons();
+    goTo("home");
+    toast("Switched to @" + username + ".");
     return;
   }
 
   const user = {
-    id: makeId("user"),
+    id: id("user"),
     username,
-    displayName,
+    displayName: displayName || username,
     bio: "",
-    role: "user",
     verified: false,
     banned: false,
     following: [],
@@ -649,127 +769,144 @@ function createProfile(username, displayName) {
 
   db.users.push(user);
   currentUserId = user.id;
-  saveData();
+
+  save();
   closeModal("authModal");
-  updateShell();
-  setPage("home");
-  notify("Welcome to Loop!");
+  updateAccountButtons();
+  goTo("home");
+  toast("Welcome to Loop!");
 }
 
-$("#createAccount").addEventListener("click", () => {
-  createProfile($("#authUsername").value, $("#authDisplay").value);
-});
+$("#createAccount").addEventListener("click", createAccount);
 
-function loginAdmin() {
+$("#adminLogin").addEventListener("click", () => {
   const admin = db.users.find(user =>
-    user.username.toLowerCase() === ADMIN_USERNAME
+    user.username.toLowerCase() === ADMIN_NAME
   );
 
-  if (!admin) return notify("Admin account unavailable.");
+  if (!admin) {
+    toast("Admin account could not be found.");
+    return;
+  }
 
-  admin.role = "admin";
   admin.verified = true;
   admin.banned = false;
   currentUserId = admin.id;
 
-  saveData();
+  save();
   closeModal("authModal");
-  updateShell();
-  setPage("admin");
-  notify("Welcome to the Admin Dashboard.");
+  updateAccountButtons();
+  goTo("admin");
+  toast("Welcome to the Admin Dashboard.");
+});
+
+function openAccount() {
+  if (currentUser()) {
+    goTo("profile");
+  } else {
+    openModal("authModal");
+  }
 }
 
-$("#adminLoginButton").addEventListener("click", loginAdmin);
+$("#accountButton").addEventListener("click", openAccount);
+$("#topAccountButton").addEventListener("click", openAccount);
 
-$("#openAuth").addEventListener("click", () => {
-  if (me()) setPage("profile");
-  else openModal("authModal");
-});
-
-$("#profileButton").addEventListener("click", () => {
-  if (me()) setPage("profile");
-  else openModal("authModal");
-});
-
-$("#switchProfile").addEventListener("click", () => {
+$("#settingsSwitch").addEventListener("click", () => {
   currentUserId = null;
-  updateShell();
+  updateAccountButtons();
   openModal("authModal");
 });
 
 $("#logoutButton").addEventListener("click", () => {
   currentUserId = null;
-  updateShell();
-  setPage("home");
-  notify("Logged out.");
+  updateAccountButtons();
+  goTo("home");
+  toast("Logged out.");
 });
 
 $("#searchInput").addEventListener("input", event => {
-  const query = event.target.value.toLowerCase().trim();
-
-  if (!query) {
-    renderFeed($("#feed"), db.posts);
-    return;
-  }
+  const query = event.target.value.trim().toLowerCase();
 
   const results = db.posts.filter(post => {
     const author = getUser(post.userId);
-    return post.text.toLowerCase().includes(query) ||
+
+    return (
+      post.text.toLowerCase().includes(query) ||
       author?.username.toLowerCase().includes(query) ||
-      author?.displayName.toLowerCase().includes(query);
+      author?.displayName.toLowerCase().includes(query)
+    );
   });
 
-  setPage("home");
-  renderFeed($("#feed"), results);
+  if (query) {
+    $$(".page").forEach(page => page.hidden = true);
+    $("#page-explore").hidden = false;
+    activePage = "explore";
+    renderFeed($("#exploreFeed"), results);
+  } else {
+    goTo("home");
+  }
 });
 
-$("#exportData").addEventListener("click", () => {
+$("#exportButton").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(db, null, 2)], {
     type: "application/json"
   });
+
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "loop-backup.json";
-  a.click();
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "loop-backup.json";
+  link.click();
+
   URL.revokeObjectURL(url);
 });
 
-$("#importData").addEventListener("change", event => {
-  const file = event.target.files[0];
+$("#importInput").addEventListener("change", event => {
+  const file = event.target.files?.[0];
   if (!file) return;
 
   const reader = new FileReader();
+
   reader.onload = () => {
     try {
       const imported = JSON.parse(reader.result);
-      if (!Array.isArray(imported.users) || !Array.isArray(imported.posts)) {
+
+      if (
+        !imported ||
+        !Array.isArray(imported.users) ||
+        !Array.isArray(imported.posts)
+      ) {
         throw new Error("Invalid backup");
       }
-      if (!confirm("Replace your current local Loop data with this backup?")) return;
+
+      if (!confirm("Replace your current Loop data with this backup?")) {
+        event.target.value = "";
+        return;
+      }
+
       db = imported;
-      loadData();
       currentUserId = null;
-      updateShell();
-      setPage("home");
-      notify("Backup imported.");
-    } catch {
-      notify("That backup file is invalid.");
+      load();
+      updateAccountButtons();
+      goTo("home");
+      toast("Backup imported.");
+    } catch (error) {
+      console.error(error);
+      toast("That backup file is invalid.");
     }
+
+    event.target.value = "";
   };
+
+  reader.onerror = () => toast("Could not read backup file.");
   reader.readAsText(file);
 });
 
 function initialize() {
-  loadData();
-  updateShell();
-
-  if (currentUserId && !getUser(currentUserId)) {
-    currentUserId = null;
-  }
-
-  renderFeed($("#feed"), db.posts);
-  setPage("home");
+  load();
+  updateAccountButtons();
+  goTo("home");
 }
 
 initialize();
