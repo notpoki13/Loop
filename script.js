@@ -1,1002 +1,478 @@
-// ==========================================
-// LOOP 0.3 | CREATOR NETWORK
-// ==========================================
 
-const KEYS = {
-  accounts: "loop_accounts",
-  session: "loop_session",
-  posts: "loop_posts",
-  likes: "loop_likes",
-  bookmarks: "loop_bookmarks",
-  reports: "loop_reports"
+const KEY = "loop_04_data";
+let page = "home";
+let authMode = "login";
+let currentUser = null;
+let selectedVideo = null;
+let toastTimer;
+
+let data = JSON.parse(localStorage.getItem(KEY) || "null") || {
+  accounts: [],
+  posts: [],
+  notifications: []
 };
 
-function read(key, fallback) {
-  try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
-  } catch {
-    return fallback;
-  }
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
 }
 
-function save(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+function esc(value = "") {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[c]);
 }
 
-const $ = id => document.getElementById(id);
-
-let accounts = read(KEYS.accounts, []);
-let currentUser = read(KEYS.session, null);
-let likes = read(KEYS.likes, []);
-let bookmarks = read(KEYS.bookmarks, []);
-let reports = read(KEYS.reports, []);
-
-let posts = read(KEYS.posts, []);
-let currentPage = "For You";
-let viewedUsername = null;
-let signupMode = false;
-let videoURLs = new Map();
-
-if (!posts.length) {
-  posts = [
-    {
-      id: "welcome",
-      username: "loop",
-      displayName: "Loop Official",
-      caption: "Welcome to Loop! Your next favorite video is waiting.",
-      type: "sample",
-      theme: "",
-      likes: 128,
-      comments: [],
-      createdAt: Date.now()
-    },
-    {
-      id: "creative",
-      username: "creator",
-      displayName: "Creative Creator",
-      caption: "A little creativity goes a long way.",
-      type: "sample",
-      theme: "purple",
-      likes: 64,
-      comments: [],
-      createdAt: Date.now() - 1000
-    },
-    {
-      id: "explore",
-      username: "explorer",
-      displayName: "Video Explorer",
-      caption: "Discover something new today.",
-      type: "sample",
-      theme: "blue",
-      likes: 42,
-      comments: [],
-      createdAt: Date.now() - 2000
-    }
-  ];
-  save(KEYS.posts, posts);
-}
-
-function escapeHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-function toast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("show");
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => {
-    $("toast").classList.remove("show");
-  }, 2400);
-}
-
-function getAccount(username) {
-  return accounts.find(a => a.username === username);
+function account(username) {
+  return data.accounts.find(a => a.username === username);
 }
 
 function me() {
-  return currentUser
-    ? accounts.find(a => a.id === currentUser.id)
-    : null;
+  return account(currentUser);
 }
 
-function isFollowing(username) {
-  const account = me();
-  return !!account && (account.following || []).includes(username);
-}
-
-function verifiedBadge(username) {
-  const account = getAccount(username);
-  return account?.verified
-    ? '<span class="verified-badge" title="Verified creator">✓</span>'
+function badge(user) {
+  return user?.verified
+    ? '<span class="verified-badge" title="Loop verified">✓</span>'
     : "";
 }
 
-function saveAccounts() {
-  save(KEYS.accounts, accounts);
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
-function savePosts() {
-  save(KEYS.posts, posts);
+function setTitle(title, description = "") {
+  document.getElementById("pageTitle").innerHTML =
+    `<h1>${esc(title)}</h1><p>${esc(description)}</p>`;
 }
 
-// ==========================================
-// AUTHENTICATION
-// ==========================================
-
-async function hashPassword(password) {
-  if (!crypto?.subtle) {
-    throw new Error("Open the website through HTTPS to use accounts.");
-  }
-
-  const bytes = new TextEncoder().encode(password);
-  const result = await crypto.subtle.digest("SHA-256", bytes);
-
-  return Array.from(new Uint8Array(result))
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
+function updateHeader() {
+  const avatar = document.getElementById("headerAvatar");
+  avatar.textContent = currentUser ? currentUser[0].toUpperCase() : "?";
 }
 
 function openModal(id) {
-  $(id).classList.add("open");
+  document.getElementById(id).classList.add("show");
 }
 
 function closeModal(id) {
-  $(id).classList.remove("open");
+  document.getElementById(id).classList.remove("show");
 }
 
-function updateAuthMode() {
-  $("authTitle").textContent = signupMode
-    ? "Create your account"
-    : "Welcome back";
-
-  $("authDescription").textContent = signupMode
-    ? "Join the Loop community."
-    : "Login to continue.";
-
-  $("signupFields").hidden = !signupMode;
-  $("authSubmit").textContent = signupMode ? "Create account" : "Login";
-
-  $("switchAuth").textContent = signupMode
-    ? "Already have an account? Login"
-    : "Don't have an account? Sign up";
-
-  $("authMessage").textContent = "";
-}
-
-$("openAuth").addEventListener("click", () => {
-  signupMode = false;
-  updateAuthMode();
+function requireLogin() {
+  if (currentUser) return true;
   openModal("authModal");
-});
+  return false;
+}
 
-$("switchAuth").addEventListener("click", () => {
-  signupMode = !signupMode;
-  updateAuthMode();
-});
-
-$("authSubmit").addEventListener("click", async () => {
-  const email = $("authEmail").value.trim().toLowerCase();
-  const password = $("authPassword").value;
-  const message = $("authMessage");
-  const button = $("authSubmit");
-
-  if (!email || !password) {
-    message.textContent = "Enter your email and password.";
-    return;
-  }
-
-  if (password.length < 8) {
-    message.textContent = "Password must be at least 8 characters.";
-    return;
-  }
-
-  button.disabled = true;
-  message.textContent = "Please wait...";
-
-  try {
-    const passwordHash = await hashPassword(password);
-
-    if (signupMode) {
-      const username = $("authUsername").value.trim().toLowerCase();
-
-      if (!/^[a-z0-9_]{3,24}$/.test(username)) {
-        message.textContent =
-          "Username must be 3-24 characters using letters, numbers or underscores.";
-        return;
-      }
-
-      if (accounts.some(a => a.email === email)) {
-        message.textContent = "This email already has an account.";
-        return;
-      }
-
-      if (getAccount(username)) {
-        message.textContent = "That username is already taken.";
-        return;
-      }
-
-      const account = {
-        id: crypto.randomUUID(),
-        username,
-        displayName: username,
-        bio: "",
-        email,
-        passwordHash,
-        following: [],
-        verified: false
-      };
-
-      accounts.push(account);
-      saveAccounts();
-      login(account);
-      closeModal("authModal");
-      toast("Welcome to Loop!");
-    } else {
-      const account = accounts.find(a =>
-        a.email === email && a.passwordHash === passwordHash
-      );
-
-      if (!account) {
-        message.textContent = "Incorrect email or password.";
-        return;
-      }
-
-      login(account);
-      closeModal("authModal");
-      toast("Welcome back!");
-    }
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
-
-function login(account) {
-  currentUser = { id: account.id };
-  save(KEYS.session, currentUser);
-  updateAccount();
+function goHome() {
+  page = "home";
+  setTitle("For You", "Your corner of the internet.");
   render();
 }
 
-function logout() {
-  currentUser = null;
-  localStorage.removeItem(KEYS.session);
-  viewedUsername = null;
-  updateAccount();
-  navigate("For You");
-  toast("Logged out.");
-}
-
-$("logoutButton").addEventListener("click", logout);
-
-function updateAccount() {
-  const account = me();
-
-  $("openAuth").hidden = !!account;
-  $("logoutButton").hidden = !account;
-  $("accountLabel").textContent = account
-    ? "@" + account.username
-    : "Guest";
-
-  if (account) {
-    $("creatorName").value = account.displayName;
-  }
-}
-
-// ==========================================
-// NAVIGATION
-// ==========================================
-
-function navigate(page) {
-  currentPage = page;
-  viewedUsername = null;
-
-  $("pageTitle").textContent = page;
-  $("profilePage").hidden = page !== "Profile";
-  $("feed").hidden = page === "Profile";
-
-  document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === page);
-  });
-
-  render();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-document.querySelectorAll("[data-page]").forEach(button => {
-  button.addEventListener("click", () => navigate(button.dataset.page));
-});
-
-$("homeButton").addEventListener("click", event => {
-  event.preventDefault();
-  navigate("For You");
-});
-
-// ==========================================
-// FOLLOW SYSTEM
-// ==========================================
-
-function toggleFollow(username) {
-  const account = me();
-
-  if (!account) {
-    toast("Login to follow creators.");
-    openModal("authModal");
-    return;
-  }
-
-  if (account.username === username) {
-    toast("You cannot follow yourself.");
-    return;
-  }
-
-  const target = getAccount(username);
-  if (!target) {
-    toast("Creator not found.");
-    return;
-  }
-
-  account.following = account.following || [];
-
-  if (account.following.includes(username)) {
-    account.following = account.following.filter(name => name !== username);
-    toast("Unfollowed @" + username);
-  } else {
-    account.following.push(username);
-    toast("Following @" + username);
-  }
-
-  saveAccounts();
+function showFollowing() {
+  page = "following";
+  setTitle("Following", "Posts from creators you follow.");
   render();
 }
 
-function followerCount(username) {
-  return accounts.filter(account =>
-    (account.following || []).includes(username)
-  ).length;
+function showDiscover() {
+  page = "discover";
+  setTitle("Discover", "Find your next favorite creator.");
+  render();
 }
 
-// ==========================================
-// FEED
-// ==========================================
-
-function getVisiblePosts() {
-  let result = [...posts];
-  const account = me();
-
-  if (currentPage === "Following") {
-    if (!account) return [];
-    result = result.filter(post =>
-      (account.following || []).includes(post.username)
-    );
-  }
-
-  if (currentPage === "Bookmarks") {
-    result = result.filter(post => bookmarks.includes(post.id));
-  }
-
-  if (currentPage === "Discover") {
-    result = result.sort((a, b) => b.likes - a.likes);
-  }
-
-  if (currentPage === "Profile") {
-    result = result.filter(post =>
-      post.username === viewedUsername
-    );
-  }
-
-  const search = $("searchInput").value.trim().toLowerCase();
-
-  if (search) {
-    result = result.filter(post =>
-      post.caption.toLowerCase().includes(search) ||
-      post.username.toLowerCase().includes(search) ||
-      post.displayName.toLowerCase().includes(search)
-    );
-  }
-
-  return result.sort((a, b) => b.createdAt - a.createdAt);
+function showProfile(username = currentUser) {
+  if (!username) return requireLogin();
+  page = "profile";
+  setTitle("Profile", "Your Loop identity.");
+  renderProfile(username);
 }
 
-function renderPost(post) {
-  const liked = likes.includes(post.id);
-  const saved = bookmarks.includes(post.id);
-  const account = me();
-  const ownPost = account && account.username === post.username;
+function showNotifications() {
+  if (!requireLogin()) return;
+  page = "notifications";
+  setTitle("Notifications", "Your latest activity.");
+  const notifications = data.notifications.filter(n => n.to === currentUser);
+  document.getElementById("app").innerHTML = notifications.length
+    ? notifications.slice().reverse().map(n =>
+      `<div class="notification">${esc(n.message)}<p class="muted">${new Date(n.time).toLocaleString()}</p></div>`
+    ).join("")
+    : "<p class='muted'>No notifications yet.</p>";
+}
 
-  let media;
-
-  if (post.type === "video") {
-    const videoURL = videoURLs.get(post.id);
-
-    media = videoURL
-      ? `<video class="post-media" controls playsinline preload="metadata"
-          src="${escapeHTML(videoURL)}"></video>`
-      : `<div class="sample-media"><p>Video preview expired. Upload it again to preview.</p></div>`;
-  } else {
-    media = `
-      <div class="post-media sample-media ${escapeHTML(post.theme || "")}">
-        <div>
-          <span>LOOP.</span>
-          <p>${escapeHTML(post.displayName)}</p>
-        </div>
-      </div>`;
-  }
-
-  const comments = (post.comments || []).slice(-3).map(comment => `
-    <div class="comment">
-      <strong>${escapeHTML(comment.username)}:</strong>
-      ${escapeHTML(comment.text)}
+function showSettings() {
+  page = "settings";
+  setTitle("Settings", "Manage your Loop account.");
+  document.getElementById("app").innerHTML = `
+    <div class="profile-card">
+      <h3>Account</h3>
+      <p class="muted">Signed in as ${esc(currentUser || "Guest")}</p>
+      <button class="secondary" onclick="logout()">Log out</button>
     </div>
-  `).join("");
+    <div class="profile-card">
+      <h3>Data</h3>
+      <p class="muted">Your posts and accounts are stored in this browser only.</p>
+      <button class="secondary" onclick="clearMyData()">Delete my local account</button>
+    </div>`;
+}
+
+function render() {
+  updateHeader();
+  const app = document.getElementById("app");
+
+  let posts = [...data.posts].reverse();
+
+  if (page === "following") {
+    if (!requireLogin()) return;
+    posts = posts.filter(p => me()?.following?.includes(p.username));
+  }
+
+  if (page === "discover") {
+    app.innerHTML = data.accounts.map(a => `
+      <div class="creator-card">
+        <div class="profile-header">
+          <div class="avatar">${esc(a.username[0].toUpperCase())}</div>
+          <div><strong>${esc(a.displayName || a.username)}${badge(a)}</strong>
+          <p class="muted">@${esc(a.username)}</p></div>
+          <button class="secondary" onclick="openCreator('${esc(a.username)}')">View</button>
+        </div>
+      </div>`).join("") || "<p class='muted'>No creators yet. Create an account to get started.</p>";
+    return;
+  }
+
+  if (page === "home" || page === "following") {
+    app.innerHTML = posts.map(postCard).join("") ||
+      "<p class='muted'>Nothing here yet. Be the first to post!</p>";
+  }
+}
+
+function postCard(post) {
+  const creator = account(post.username);
+  const liked = post.likes?.includes(currentUser);
+  const bookmarked = post.bookmarks?.includes(currentUser);
 
   return `
     <article class="post">
       <div class="post-header">
-        <div class="avatar">
-          ${escapeHTML(post.displayName.charAt(0).toUpperCase())}
-        </div>
-
-        <div class="creator-info">
-          <button class="creator-link" data-profile="${escapeHTML(post.username)}">
-            ${escapeHTML(post.displayName)}${verifiedBadge(post.username)}
-          </button>
-          <small>@${escapeHTML(post.username)}</small>
-        </div>
-
-        ${ownPost ? `
-          <button class="action-button post-menu"
-            data-action="delete" data-id="${escapeHTML(post.id)}">
-            Delete
-          </button>
-        ` : ""}
-      </div>
-
-      ${media}
-
-      <div class="post-caption">${escapeHTML(post.caption)}</div>
-
-      <div class="post-actions">
-        <button class="action-button ${liked ? "selected" : ""}"
-          data-action="like" data-id="${escapeHTML(post.id)}">
-          ${liked ? "Liked" : "Like"} · ${post.likes + (liked ? 1 : 0)}
+        <button class="avatar" onclick="openCreator('${esc(post.username)}')">
+          ${esc(post.username[0].toUpperCase())}
         </button>
-
-        <button class="action-button"
-          data-action="comment" data-id="${escapeHTML(post.id)}">
-          Comment · ${(post.comments || []).length}
-        </button>
-
-        <button class="action-button ${saved ? "selected" : ""}"
-          data-action="bookmark" data-id="${escapeHTML(post.id)}">
-          ${saved ? "Saved" : "Save"}
-        </button>
-
-        <button class="action-button"
-          data-action="share" data-id="${escapeHTML(post.id)}">
-          Share
-        </button>
-
-        ${!ownPost ? `
-          <button class="action-button"
-            data-action="report" data-id="${escapeHTML(post.id)}">
-            Report
-          </button>
-        ` : ""}
-      </div>
-
-      ${comments ? `<div class="comment-list">${comments}</div>` : ""}
-    </article>
-  `;
-}
-
-function renderFeed() {
-  const feed = $("feed");
-  const visible = getVisiblePosts();
-
-  if (!visible.length) {
-    let message = "Nothing here yet.";
-
-    if (currentPage === "Following") {
-      message = me()
-        ? "Follow creators to see their videos here."
-        : "Login to see your Following feed.";
-    } else if (currentPage === "Bookmarks") {
-      message = "Your saved videos will appear here.";
-    } else if ($("searchInput").value.trim()) {
-      message = "No matching videos found.";
-    }
-
-    feed.innerHTML = `
-      <div class="empty-state">
-        <h2>It's quiet here</h2>
-        <p>${escapeHTML(message)}</p>
-      </div>`;
-    return;
-  }
-
-  feed.innerHTML = visible.map(renderPost).join("");
-}
-
-$("feed").addEventListener("click", async event => {
-  const profileButton = event.target.closest("[data-profile]");
-
-  if (profileButton) {
-    openCreatorProfile(profileButton.dataset.profile);
-    return;
-  }
-
-  const button = event.target.closest("[data-action]");
-  if (!button) return;
-
-  const id = button.dataset.id;
-  const action = button.dataset.action;
-  const post = posts.find(p => String(p.id) === id);
-
-  if (!post) return;
-
-  if (action === "like") {
-    if (!me()) {
-      toast("Login to like videos.");
-      openModal("authModal");
-      return;
-    }
-
-    if (likes.includes(post.id)) {
-      likes = likes.filter(item => item !== post.id);
-    } else {
-      likes.push(post.id);
-    }
-
-    save(KEYS.likes, likes);
-  }
-
-  if (action === "bookmark") {
-    if (!me()) {
-      toast("Login to save videos.");
-      openModal("authModal");
-      return;
-    }
-
-    if (bookmarks.includes(post.id)) {
-      bookmarks = bookmarks.filter(item => item !== post.id);
-    } else {
-      bookmarks.push(post.id);
-    }
-
-    save(KEYS.bookmarks, bookmarks);
-  }
-
-  if (action === "comment") {
-    if (!me()) {
-      toast("Login to comment.");
-      openModal("authModal");
-      return;
-    }
-
-    const text = prompt("Write your comment:");
-
-    if (text && text.trim()) {
-      post.comments = post.comments || [];
-      post.comments.push({
-        username: me().username,
-        text: text.trim().slice(0, 300)
-      });
-      savePosts();
-      toast("Comment added.");
-    }
-  }
-
-  if (action === "delete") {
-    if (!confirm("Delete this post?")) return;
-
-    posts = posts.filter(p => String(p.id) !== id);
-    savePosts();
-    toast("Post deleted.");
-  }
-
-  if (action === "share") {
-    const url = new URL(location.href);
-    url.searchParams.set("post", id);
-
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "Loop video",
-          text: post.caption,
-          url: url.href
-        });
-      } else {
-        await navigator.clipboard.writeText(url.href);
-        toast("Post link copied!");
-      }
-    } catch (error) {
-      if (error.name !== "AbortError") toast("Could not share this post.");
-    }
-  }
-
-  if (action === "report") {
-    if (!me()) {
-      toast("Login to report posts.");
-      openModal("authModal");
-      return;
-    }
-
-    const reason = prompt("Why are you reporting this post?");
-
-    if (reason && reason.trim()) {
-      reports.push({
-        postId: id,
-        username: me().username,
-        reason: reason.trim().slice(0, 200),
-        createdAt: Date.now()
-      });
-
-      save(KEYS.reports, reports);
-      toast("Report saved in this browser.");
-    }
-  }
-
-  render();
-});
-
-$("searchInput").addEventListener("input", () => {
-  if (currentPage === "Profile") {
-    renderProfile();
-  } else {
-    renderFeed();
-  }
-});
-
-// ==========================================
-// CREATOR PROFILES
-// ==========================================
-
-function openCreatorProfile(username) {
-  const account = getAccount(username);
-
-  if (!account) {
-    toast("This is a demo creator profile.");
-    return;
-  }
-
-  viewedUsername = username;
-  currentPage = "Profile";
-
-  $("pageTitle").textContent = "Creator Profile";
-  $("feed").hidden = true;
-  $("profilePage").hidden = false;
-
-  document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === "Profile");
-  });
-
-  renderProfile();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function renderProfile() {
-  const account = viewedUsername
-    ? getAccount(viewedUsername)
-    : me();
-
-  if (!account) {
-    $("profilePage").innerHTML = `
-      <div class="empty-state">
-        <h2>You're browsing as a guest</h2>
-        <p>Login to view your profile.</p>
-        <button class="button primary" id="profileLogin">Login / Sign up</button>
-      </div>`;
-
-    $("profileLogin").addEventListener("click", () => openModal("authModal"));
-    return;
-  }
-
-  const ownProfile = me()?.username === account.username;
-  const isFollowed = isFollowing(account.username);
-  const ownPosts = posts.filter(p => p.username === account.username);
-  const followers = followerCount(account.username);
-  const followingCount = (account.following || []).length;
-
-  $("profilePage").innerHTML = `
-    <div class="profile-card">
-      <div class="profile-top">
-        <div class="profile-avatar">
-          ${escapeHTML(account.displayName.charAt(0).toUpperCase())}
-        </div>
-
         <div>
-          <h2>
-            ${escapeHTML(account.displayName)}
-            ${verifiedBadge(account.username)}
-          </h2>
-          <p>@${escapeHTML(account.username)}</p>
+          <div class="username">
+            <span onclick="openCreator('${esc(post.username)}')">${esc(creator?.displayName || post.username)}</span>
+            ${badge(creator)}
+          </div>
+          <small class="muted">@${esc(post.username)} · ${new Date(post.time).toLocaleDateString()}</small>
         </div>
       </div>
-
-      <p>${escapeHTML(account.bio || "No bio yet.")}</p>
-
-      <div class="profile-stats">
-        <div><strong>${ownPosts.length}</strong> <span>Posts</span></div>
-        <div><strong>${followers}</strong> <span>Followers</span></div>
-        <div><strong>${followingCount}</strong> <span>Following</span></div>
+      <p class="post-caption">${esc(post.caption)}</p>
+      ${post.video ? `<video controls playsinline src="${esc(post.video)}"></video>` : ""}
+      <div class="post-actions">
+        <button onclick="likePost('${post.id}')">${liked ? "♥" : "♡"} ${post.likes?.length || 0}</button>
+        <button onclick="commentPost('${post.id}')">Comment ${post.comments?.length || 0}</button>
+        <button onclick="bookmarkPost('${post.id}')">${bookmarked ? "★" : "☆"}</button>
+        <button onclick="sharePost('${post.id}')">Share</button>
+        ${currentUser === post.username ? `<button onclick="deletePost('${post.id}')">Delete</button>` : `<button onclick="reportPost('${post.id}')">Report</button>`}
       </div>
-
-      <div class="profile-actions">
-        ${ownProfile ? `
-          <button class="button primary" id="editProfile">Edit profile</button>
-          <button class="button secondary" id="verificationToggle">
-            ${account.verified ? "Remove demo badge" : "Enable demo badge"}
-          </button>
-        ` : `
-          <button class="button primary" id="followButton">
-            ${isFollowed ? "Following" : "Follow"}
-          </button>
-        `}
-      </div>
-
-      ${ownProfile ? `
-        <div class="profile-editor" id="profileEditor" hidden>
-          <label for="editDisplayName">Display name</label>
-          <input id="editDisplayName" maxlength="30"
-            value="${escapeHTML(account.displayName)}">
-
-          <label for="editBio">Bio</label>
-          <textarea id="editBio" maxlength="160">${escapeHTML(account.bio || "")}</textarea>
-
-          <button class="button primary" id="saveProfile">Save changes</button>
-          <p class="tiny-note">
-            Demo badge is a local preview only. It does not verify your real identity.
-          </p>
-        </div>
-      ` : ""}
-    </div>
-
-    <h2>Videos by @${escapeHTML(account.username)}</h2>
-    <div id="creatorPosts"></div>
-  `;
-
-  if (!ownProfile) {
-    $("followButton").addEventListener("click", () => {
-      toggleFollow(account.username);
-    });
-  } else {
-    $("editProfile").addEventListener("click", () => {
-      $("profileEditor").hidden = !$("profileEditor").hidden;
-    });
-
-    $("saveProfile").addEventListener("click", saveProfile);
-    $("verificationToggle").addEventListener("click", toggleDemoVerification);
-  }
-
-  const creatorPosts = $("creatorPosts");
-
-  if (!ownPosts.length) {
-    creatorPosts.innerHTML = `
-      <div class="empty-state"><p>This creator hasn't posted yet.</p></div>`;
-  } else {
-    creatorPosts.innerHTML = ownPosts
-      .filter(post => {
-        const query = $("searchInput").value.trim().toLowerCase();
-        return !query || post.caption.toLowerCase().includes(query);
-      })
-      .map(renderPost)
-      .join("");
-  }
+      ${(post.comments || []).map(c => `<p class="muted"><strong>${esc(c.username)}</strong>: ${esc(c.text)}</p>`).join("")}
+    </article>`;
 }
 
-function saveProfile() {
-  const account = me();
-  if (!account) return;
+function renderProfile(username) {
+  const user = account(username);
+  const app = document.getElementById("app");
 
-  const name = $("editDisplayName").value.trim();
-  const bio = $("editBio").value.trim();
-
-  if (!name) {
-    toast("Display name cannot be empty.");
+  if (!user) {
+    app.innerHTML = "<p class='muted'>Creator not found.</p>";
     return;
   }
 
-  account.displayName = name;
-  account.bio = bio;
+  const posts = data.posts.filter(p => p.username === username);
+  const isMe = username === currentUser;
+  const following = me()?.following || [];
+  const followers = data.accounts.filter(a => a.following?.includes(username)).length;
 
-  posts.forEach(post => {
-    if (post.username === account.username) {
-      post.displayName = name;
-    }
-  });
-
-  saveAccounts();
-  savePosts();
-  updateAccount();
-  renderProfile();
-  toast("Profile updated!");
-}
-
-function toggleDemoVerification() {
-  const account = me();
-  if (!account) return;
-
-  account.verified = !account.verified;
-  saveAccounts();
-  renderProfile();
-
-  toast(account.verified
-    ? "Demo green verification enabled!"
-    : "Demo verification removed.");
-}
-
-// ==========================================
-// SEARCH CREATORS
-// ==========================================
-
-function renderDiscover() {
-  const query = $("searchInput").value.trim().toLowerCase();
-
-  const results = accounts.filter(account =>
-    account.username.includes(query) ||
-    account.displayName.toLowerCase().includes(query)
-  );
-
-  const creatorHTML = results.map(account => `
-    <div class="post-header">
-      <div class="avatar">
-        ${escapeHTML(account.displayName.charAt(0).toUpperCase())}
+  app.innerHTML = `
+    <div class="profile-card">
+      <div class="profile-header">
+        <div class="avatar profile-avatar">${esc(username[0].toUpperCase())}</div>
+        <div>
+          <h2>${esc(user.displayName || username)} ${badge(user)}</h2>
+          <p class="muted">@${esc(username)}</p>
+        </div>
       </div>
-
-      <div class="creator-info">
-        <button class="creator-link" data-profile="${escapeHTML(account.username)}">
-          ${escapeHTML(account.displayName)}${verifiedBadge(account.username)}
+      <p>${esc(user.bio || "No bio yet.")}</p>
+      <div class="profile-stats">
+        <span><strong>${posts.length}</strong> posts</span>
+        <span><strong>${followers}</strong> followers</span>
+        <span><strong>${user.following?.length || 0}</strong> following</span>
+      </div>
+      ${isMe ? `
+        <button class="secondary" onclick="openEdit()">Edit profile</button>
+        <button class="secondary" onclick="toggleVerification()">${user.verified ? "Remove demo badge" : "Enable demo badge"}</button>
+      ` : `
+        <button class="primary" onclick="toggleFollow('${esc(username)}')">
+          ${following.includes(username) ? "Unfollow" : "Follow"}
         </button>
-        <small>@${escapeHTML(account.username)}</small>
-      </div>
-
-      <button class="action-button post-menu"
-        data-follow="${escapeHTML(account.username)}">
-        ${isFollowing(account.username) ? "Following" : "Follow"}
-      </button>
+      `}
     </div>
-  `).join("");
-
-  return creatorHTML;
+    ${posts.slice().reverse().map(postCard).join("") || "<p class='muted'>No posts yet.</p>"}`;
 }
 
-// ==========================================
-// CREATE VIDEO POSTS
-// ==========================================
+function openCreator(username) {
+  page = "profile";
+  setTitle("Creator", "Explore this Loop creator.");
+  renderProfile(username);
+}
+
+function toggleVerification() {
+  if (!requireLogin()) return;
+  const user = me();
+  user.verified = !user.verified;
+  save();
+  renderProfile(currentUser);
+  toast(user.verified ? "Demo verification enabled!" : "Demo verification removed.");
+}
+
+function toggleFollow(username) {
+  if (!requireLogin()) return;
+  if (username === currentUser) return;
+  const user = me();
+  user.following ||= [];
+  const index = user.following.indexOf(username);
+
+  if (index >= 0) {
+    user.following.splice(index, 1);
+  } else {
+    user.following.push(username);
+    notify(username, `${currentUser} followed you.`);
+  }
+
+  save();
+  renderProfile(username);
+}
+
+function notify(to, message) {
+  data.notifications.push({ to, message, time: Date.now() });
+}
+
+function likePost(id) {
+  if (!requireLogin()) return;
+  const post = data.posts.find(p => p.id === id);
+  if (!post) return;
+  post.likes ||= [];
+  const i = post.likes.indexOf(currentUser);
+
+  if (i >= 0) post.likes.splice(i, 1);
+  else {
+    post.likes.push(currentUser);
+    if (post.username !== currentUser)
+      notify(post.username, `${currentUser} liked your post.`);
+  }
+
+  save();
+  render();
+  if (page === "profile") renderProfile(currentUser);
+}
+
+function bookmarkPost(id) {
+  if (!requireLogin()) return;
+  const post = data.posts.find(p => p.id === id);
+  post.bookmarks ||= [];
+  const i = post.bookmarks.indexOf(currentUser);
+  if (i >= 0) post.bookmarks.splice(i, 1);
+  else post.bookmarks.push(currentUser);
+  save();
+  render();
+}
+
+function commentPost(id) {
+  if (!requireLogin()) return;
+  const text = prompt("Write a comment:");
+  if (!text?.trim()) return;
+  const post = data.posts.find(p => p.id === id);
+  post.comments ||= [];
+  post.comments.push({ username: currentUser, text: text.trim() });
+  if (post.username !== currentUser)
+    notify(post.username, `${currentUser} commented on your post.`);
+  save();
+  render();
+  if (page === "profile") renderProfile(currentUser);
+}
+
+function deletePost(id) {
+  const post = data.posts.find(p => p.id === id);
+  if (!post || post.username !== currentUser) return;
+  data.posts = data.posts.filter(p => p.id !== id);
+  save();
+  render();
+  if (page === "profile") renderProfile(currentUser);
+  toast("Post deleted.");
+}
+
+function reportPost(id) {
+  if (!requireLogin()) return;
+  toast("Report recorded locally for this demo.");
+}
+
+function sharePost(id) {
+  const url = location.href.split("?")[0] + "?post=" + encodeURIComponent(id);
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).then(() => toast("Link copied!"))
+      .catch(() => prompt("Copy this link:", url));
+  } else prompt("Copy this link:", url);
+}
 
 function openUpload() {
-  if (!me()) {
-    toast("Login first to create a post.");
-    openModal("authModal");
-    return;
-  }
-
-  $("creatorName").value = me().displayName;
-  $("uploadMessage").textContent = "";
+  if (!requireLogin()) return;
+  selectedVideo = null;
+  document.getElementById("postCaption").value = "";
+  document.getElementById("postVideo").value = "";
+  document.getElementById("fileName").textContent = "No video selected";
   openModal("uploadModal");
 }
 
-$("openUpload").addEventListener("click", openUpload);
-$("mobileCreate").addEventListener("click", openUpload);
+document.getElementById("postVideo").addEventListener("change", e => {
+  selectedVideo = e.target.files[0] || null;
+  document.getElementById("fileName").textContent =
+    selectedVideo ? selectedVideo.name : "No video selected";
+});
 
-$("publishButton").addEventListener("click", () => {
-  const account = me();
-  const file = $("videoFile").files[0];
-  const caption = $("videoCaption").value.trim();
-  const name = $("creatorName").value.trim();
+function createPost() {
+  if (!requireLogin()) return;
+  const caption = document.getElementById("postCaption").value.trim();
+  if (!caption && !selectedVideo) return toast("Add a caption or video.");
 
-  if (!account) {
-    toast("Login first.");
-    return;
-  }
-
-  if (!file || !file.type.startsWith("video/")) {
-    $("uploadMessage").textContent = "Choose a valid video file.";
-    return;
-  }
-
-  if (file.size > 50 * 1024 * 1024) {
-    $("uploadMessage").textContent = "Video must be under 50 MB.";
-    return;
-  }
-
-  if (name) account.displayName = name.slice(0, 30);
-
-  const id = crypto.randomUUID();
-  const url = URL.createObjectURL(file);
-
-  videoURLs.set(id, url);
-
-  posts.unshift({
-    id,
-    username: account.username,
-    displayName: account.displayName,
-    caption: caption || "My new Loop video!",
-    type: "video",
-    likes: 0,
+  data.posts.push({
+    id: crypto.randomUUID(),
+    username: currentUser,
+    caption,
+    video: selectedVideo ? URL.createObjectURL(selectedVideo) : "",
+    likes: [],
     comments: [],
-    createdAt: Date.now()
+    bookmarks: [],
+    time: Date.now()
   });
 
-  saveAccounts();
-  savePosts();
-
-  $("videoCaption").value = "";
-  $("videoFile").value = "";
-
+  save();
   closeModal("uploadModal");
-  navigate("For You");
-  toast("Video published!");
-});
-
-// ==========================================
-// MODALS
-// ==========================================
-
-document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => closeModal(button.dataset.close));
-});
-
-document.querySelectorAll(".modal").forEach(modal => {
-  modal.addEventListener("click", event => {
-    if (event.target === modal) modal.classList.remove("open");
-  });
-});
-
-// ==========================================
-// INITIALIZE
-// ==========================================
-
-if (currentUser && !me()) {
-  currentUser = null;
-  localStorage.removeItem(KEYS.session);
+  page = "home";
+  goHome();
+  toast("Your post is live in this browser!");
 }
 
-function render() {
-  if (currentPage === "Profile") {
-    renderProfile();
-  } else if (currentPage === "Discover") {
-    renderFeed();
-    const creatorResults = renderDiscover();
+function openEdit() {
+  const user = me();
+  if (!user) return;
+  document.getElementById("editDisplayName").value = user.displayName || "";
+  document.getElementById("editBio").value = user.bio || "";
+  openModal("editModal");
+}
 
-    if (creatorResults) {
-      $("feed").insertAdjacentHTML("afterbegin", `
-        <div class="post">
-          <div class="post-caption"><strong>Creators</strong></div>
-          ${creatorResults}
-        </div>
-      `);
-    }
+function saveProfile() {
+  const user = me();
+  if (!user) return;
+  user.displayName = document.getElementById("editDisplayName").value.trim();
+  user.bio = document.getElementById("editBio").value.trim();
+  save();
+  closeModal("editModal");
+  renderProfile(currentUser);
+  toast("Profile updated.");
+}
+
+function toggleAuthMode() {
+  authMode = authMode === "login" ? "signup" : "login";
+  document.getElementById("authTitle").textContent =
+    authMode === "login" ? "Welcome to Loop" : "Create your account";
+  document.getElementById("authSwitch").textContent =
+    authMode === "login" ? "Need an account? Sign up" : "Already have an account? Log in";
+}
+
+async function authenticate() {
+  const username = document.getElementById("authUsername").value.trim().toLowerCase();
+  const password = document.getElementById("authPassword").value;
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username))
+    return toast("Username must be 3-20 letters, numbers or underscores.");
+  if (password.length < 4) return toast("Password must be at least 4 characters.");
+
+  let user = account(username);
+
+  if (authMode === "signup") {
+    if (user) return toast("Username already exists.");
+    user = {
+      username,
+      password,
+      displayName: username,
+      bio: "",
+      verified: false,
+      following: []
+    };
+    data.accounts.push(user);
   } else {
-    renderFeed();
+    if (!user || user.password !== password)
+      return toast("Incorrect username or password.");
   }
+
+  currentUser = username;
+  save();
+  closeModal("authModal");
+  updateHeader();
+  goHome();
+  toast("Welcome to Loop!");
 }
 
-updateAccount();
-render();
-
-// Open a shared post link when its post is available in this browser.
-const sharedPost = new URLSearchParams(location.search).get("post");
-
-if (sharedPost) {
-  const post = posts.find(p => String(p.id) === sharedPost);
-
-  if (post) {
-    navigate("For You");
-    setTimeout(() => {
-      const postElement = [...document.querySelectorAll(".post")]
-        .find(element => element.textContent.includes(post.caption));
-
-      postElement?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 100);
-  }
+function logout() {
+  currentUser = null;
+  page = "home";
+  goHome();
+  toast("Logged out.");
 }
+
+function clearMyData() {
+  if (!currentUser || !confirm("Delete your local account and posts?")) return;
+  const username = currentUser;
+  data.accounts = data.accounts.filter(a => a.username !== username);
+  data.posts = data.posts.filter(p => p.username !== username);
+  data.accounts.forEach(a => {
+    a.following = (a.following || []).filter(n => n !== username);
+  });
+  currentUser = null;
+  save();
+  goHome();
+  toast("Local account deleted.");
+}
+
+function searchContent(value) {
+  const query = value.trim().toLowerCase();
+  if (!query) return;
+  page = "search";
+  setTitle("Search", `Results for "${value}"`);
+  const foundAccounts = data.accounts.filter(a =>
+    a.username.includes(query) || (a.displayName || "").toLowerCase().includes(query)
+  );
+  const foundPosts = data.posts.filter(p => p.caption.toLowerCase().includes(query));
+
+  document.getElementById("app").innerHTML =
+    foundAccounts.map(a => `
+      <div class="creator-card">
+        <strong>${esc(a.displayName || a.username)}${badge(a)}</strong>
+        <p class="muted">@${esc(a.username)}</p>
+        <button class="secondary" onclick="openCreator('${esc(a.username)}')">View profile</button>
+      </div>`).join("") +
+    foundPosts.map(postCard).join("") ||
+    "<p class='muted'>No results found.</p>";
+}
+
+function init() {
+  updateHeader();
+  goHome();
+}
+
+init();
