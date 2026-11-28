@@ -3,145 +3,114 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b10">
   <meta name="description" content="Loop. Your world. Your loop.">
-  <title>Loop - Your world. Your loop.</title>
+  <title>Loop 1.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#" data-page="home">
-        <span class="brand-mark">l</span><span>loop</span>
-      </a>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#" data-page="home"><span class="brand-mark">l</span>loop</a>
+    <button class="nav-item active" data-page="home"><span>⌂</span>Home</button>
+    <button class="nav-item" data-page="explore"><span>⌕</span>Explore</button>
+    <button class="nav-item" data-page="following"><span>◎</span>Following</button>
+    <button class="nav-item" data-page="saved"><span>▣</span>Saved</button>
+    <button class="nav-item" data-page="notifications"><span>♧</span>Notifications <i id="notificationDot"></i></button>
+    <button class="nav-item" data-page="profile"><span>◉</span>My profile</button>
+    <button class="nav-item admin-nav" data-page="admin" id="adminNav" hidden><span>◆</span>Admin Dashboard</button>
+    <button class="create-button" id="openComposer">＋ Create post</button>
+    <div class="sidebar-bottom">
+      <div class="local-note"><span class="status-dot"></span> Local demo mode</div>
+      <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+      <button class="nav-item" id="aboutButton"><span>ⓘ</span>About Loop</button>
+      <div class="mini-user" id="sidebarUser"></div>
+    </div>
+  </aside>
 
-      <button class="nav-item active" data-page="home"><span>⌂</span> Home</button>
-      <button class="nav-item" data-page="explore"><span>⌕</span> Explore</button>
-      <button class="nav-item" data-page="following"><span>◎</span> Following</button>
-      <button class="nav-item" data-page="saved"><span>▣</span> Saved</button>
-      <button class="nav-item" data-page="notifications"><span>♧</span> Notifications <i id="notificationDot"></i></button>
-      <button class="nav-item" data-page="profile"><span>◉</span> My profile</button>
-
-      <button class="create-button" id="openComposer">＋ Create post</button>
-
-      <div class="sidebar-bottom">
-        <div class="local-note"><span class="status-dot"></span> Local demo mode</div>
-        <button class="nav-item" data-page="settings"><span>⚙</span> Settings</button>
-        <button class="nav-item" id="aboutButton"><span>ⓘ</span> About Loop</button>
-        <div class="mini-user" id="sidebarUser"></div>
+  <main class="main-content">
+    <header class="mobile-header">
+      <a class="brand" href="#" data-page="home"><span class="brand-mark">l</span>loop</a>
+      <button class="icon-button" data-page="notifications">♧</button>
+    </header>
+    <div class="topbar">
+      <div><div class="eyebrow" id="pageEyebrow">YOUR DAILY FEED</div><h1 id="pageTitle">Home</h1></div>
+      <div class="top-actions">
+        <label class="search-box"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search Loop..."><kbd>/</kbd></label>
+        <button class="avatar-button" id="topAvatar">?</button>
       </div>
-    </aside>
-
-    <main class="main-content">
-      <header class="mobile-header">
-        <a class="brand" href="#" data-page="home"><span class="brand-mark">l</span><span>loop</span></a>
-        <button class="icon-button" data-page="notifications" aria-label="Notifications">♧</button>
-      </header>
-
-      <div class="topbar">
-        <div>
-          <div class="eyebrow" id="pageEyebrow">YOUR DAILY FEED</div>
-          <h1 id="pageTitle">Home</h1>
-        </div>
-        <div class="top-actions">
-          <label class="search-box">
-            <span>⌕</span>
-            <input id="globalSearch" type="search" placeholder="Search Loop...">
-            <kbd>/</kbd>
-          </label>
-          <button class="avatar-button" id="topAvatar" aria-label="My profile">?</button>
-        </div>
-      </div>
-
-      <section class="content-area">
-        <div class="feed-column">
-          <div id="pageContent"></div>
-        </div>
-        <aside class="right-column" id="rightColumn">
-          <section class="side-card">
-            <div class="card-heading">Trending on Loop <span>↗</span></div>
-            <div id="trendingList"></div>
-          </section>
-          <section class="side-card">
-            <div class="card-heading">Who to follow</div>
-            <div id="suggestedUsers"></div>
-          </section>
-          <section class="footer-note">
-            <span>Loop 1.0</span> · About · Community rules · Privacy<br>
-            Made for sharing. Built with care.
-          </section>
-        </aside>
-      </section>
-    </main>
-  </div>
-
-  <nav class="mobile-nav">
-    <button class="active" data-page="home"><span>⌂</span><small>Home</small></button>
-    <button data-page="explore"><span>⌕</span><small>Explore</small></button>
-    <button id="mobileCreate"><span class="mobile-plus">＋</span><small>Create</small></button>
-    <button data-page="notifications"><span>♧</span><small>Alerts</small></button>
-    <button data-page="profile"><span>◉</span><small>Profile</small></button>
-  </nav>
-
-  <div class="modal-backdrop" id="composerModal">
-    <section class="modal">
-      <div class="modal-header"><div><div class="eyebrow">MAKE SOMETHING</div><h2>Create a post</h2></div><button class="close-button" data-close="composerModal">×</button></div>
-      <form id="postForm">
-        <textarea id="postText" maxlength="1000" placeholder="What's happening in your loop?" required></textarea>
-        <div class="upload-preview" id="uploadPreview"></div>
-        <div class="composer-tools">
-          <label class="tool-button">▧ Add image <input type="file" id="postImage" accept="image/*" hidden></label>
-          <span id="charCount">0 / 1000</span>
-        </div>
-        <button class="primary-button full" type="submit">Publish post</button>
-        <p class="small-muted">Posts are saved in this browser only.</p>
-      </form>
+    </div>
+    <section class="content-area">
+      <div class="feed-column"><div id="pageContent"></div></div>
+      <aside class="right-column">
+        <section class="side-card"><div class="card-heading">Trending on Loop</div><div id="trendingList"></div></section>
+        <section class="side-card"><div class="card-heading">Who to follow</div><div id="suggestedUsers"></div></section>
+        <section class="footer-note"><span>Loop 1.0</span> · About · Community rules · Privacy<br>Made for sharing. Built with care.</section>
+      </aside>
     </section>
-  </div>
+  </main>
+</div>
 
-  <div class="modal-backdrop" id="authModal">
-    <section class="modal small-modal">
-      <div class="modal-header"><div><div class="eyebrow">WELCOME TO LOOP</div><h2>Your local profile</h2></div><button class="close-button" data-close="authModal">×</button></div>
-      <p class="muted">Create a profile for this browser. This is not a shared online account.</p>
-      <form id="authForm">
-        <label class="field-label">Display name</label>
-        <input class="field" id="authName" maxlength="30" placeholder="Your display name" required>
-        <label class="field-label">Username</label>
-        <input class="field" id="authUsername" maxlength="20" placeholder="yourusername" required>
-        <button class="primary-button full" type="submit">Create profile</button>
-      </form>
-    </section>
-  </div>
+<nav class="mobile-nav">
+  <button class="active" data-page="home"><span>⌂</span><small>Home</small></button>
+  <button data-page="explore"><span>⌕</span><small>Explore</small></button>
+  <button id="mobileCreate"><span class="mobile-plus">＋</span><small>Create</small></button>
+  <button data-page="notifications"><span>♧</span><small>Alerts</small></button>
+  <button data-page="profile"><span>◉</span><small>Profile</small></button>
+</nav>
 
-  <div class="modal-backdrop" id="editModal">
-    <section class="modal small-modal">
-      <div class="modal-header"><div><div class="eyebrow">MAKE IT YOURS</div><h2>Edit profile</h2></div><button class="close-button" data-close="editModal">×</button></div>
-      <form id="editForm">
-        <label class="field-label">Display name</label><input class="field" id="editName" maxlength="30" required>
-        <label class="field-label">Username</label><input class="field" id="editUsername" maxlength="20" required>
-        <label class="field-label">Bio</label><textarea class="field" id="editBio" maxlength="160" placeholder="Tell people a little about yourself"></textarea>
-        <label class="field-label">Avatar image</label><input class="field file-field" id="editAvatar" type="file" accept="image/*">
-        <button class="primary-button full" type="submit">Save changes</button>
-      </form>
-    </section>
-  </div>
+<div class="modal-backdrop" id="composerModal">
+  <section class="modal">
+    <div class="modal-header"><div><div class="eyebrow">MAKE SOMETHING</div><h2>Create a post</h2></div><button class="close-button" data-close="composerModal">×</button></div>
+    <form id="postForm">
+      <textarea id="postText" maxlength="1000" placeholder="What's happening in your loop?"></textarea>
+      <div id="uploadPreview" class="upload-preview"></div>
+      <div class="composer-tools"><label class="tool-button">▧ Add image<input type="file" id="postImage" accept="image/*" hidden></label><span id="charCount">0 / 1000</span></div>
+      <button class="primary-button full" type="submit">Publish post</button>
+      <p class="small-muted">Posts are stored in this browser only.</p>
+    </form>
+  </section>
+</div>
 
-  <div class="modal-backdrop" id="commentsModal">
-    <section class="modal">
-      <div class="modal-header"><div><div class="eyebrow">THE CONVERSATION</div><h2>Comments</h2></div><button class="close-button" data-close="commentsModal">×</button></div>
-      <div id="commentsList" class="comments-list"></div>
-      <form id="commentForm" class="comment-form">
-        <input id="commentInput" class="field" maxlength="300" placeholder="Write a comment..." required>
-        <button class="primary-button" type="submit">Send</button>
-      </form>
-    </section>
-  </div>
+<div class="modal-backdrop" id="authModal">
+  <section class="modal small-modal">
+    <div class="modal-header"><div><div class="eyebrow">WELCOME TO LOOP</div><h2>Your local profile</h2></div><button class="close-button" data-close="authModal">×</button></div>
+    <p class="muted">Create a profile stored in this browser.</p>
+    <button class="admin-login-button" id="adminLoginButton">◆ Continue as @loop Admin</button>
+    <div class="separator">OR CREATE A PROFILE</div>
+    <form id="authForm">
+      <label class="field-label">Display name</label><input class="field" id="authName" maxlength="30" placeholder="Your display name" required>
+      <label class="field-label">Username</label><input class="field" id="authUsername" maxlength="20" placeholder="yourusername" required>
+      <button class="primary-button full" type="submit">Create profile</button>
+    </form>
+  </section>
+</div>
 
-  <div class="toast-container" id="toastContainer"></div>
-  <script src="script.js"></script>
+<div class="modal-backdrop" id="editModal">
+  <section class="modal small-modal">
+    <div class="modal-header"><div><div class="eyebrow">MAKE IT YOURS</div><h2>Edit profile</h2></div><button class="close-button" data-close="editModal">×</button></div>
+    <form id="editForm">
+      <label class="field-label">Display name</label><input class="field" id="editName" maxlength="30" required>
+      <label class="field-label">Username</label><input class="field" id="editUsername" maxlength="20" required>
+      <label class="field-label">Bio</label><textarea class="field" id="editBio" maxlength="160"></textarea>
+      <label class="field-label">Avatar image</label><input class="field file-field" id="editAvatar" type="file" accept="image/*">
+      <button class="primary-button full" type="submit">Save changes</button>
+    </form>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="commentsModal">
+  <section class="modal">
+    <div class="modal-header"><div><div class="eyebrow">THE CONVERSATION</div><h2>Comments</h2></div><button class="close-button" data-close="commentsModal">×</button></div>
+    <div id="commentsList" class="comments-list"></div>
+    <form id="commentForm" class="comment-form"><input id="commentInput" class="field" maxlength="300" placeholder="Write a comment..." required><button class="primary-button">Send</button></form>
+  </section>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="script.js"></script>
 </body>
 </html>
