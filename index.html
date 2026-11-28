@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,6 +7,7 @@
   <meta name="theme-color" content="#101311">
   <title>Loop | Your world. Your loop.</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
 
@@ -15,12 +17,22 @@
       <p class="tagline">Your world. Your loop.</p>
       <h2>Welcome to Loop</h2>
       <p class="muted">Choose a username to enter.</p>
+
       <form id="loginForm">
-        <input id="usernameInput" maxlength="20" placeholder="Choose a username" autocomplete="username" required>
-        <button class="primary-button full-width" type="submit">Join Loop</button>
+        <input id="usernameInput" maxlength="20" placeholder="Choose a username" required>
+        <button class="primary-button full-width" type="submit">Continue</button>
       </form>
-      <button id="adminLoginBtn" class="secondary-button full-width" type="button">Enter as @loop (Admin demo)</button>
-      <p class="tiny muted">Demo version: accounts and posts are stored in this browser.</p>
+
+      <button
+        id="adminLoginBtn"
+        class="secondary-button full-width"
+        type="button"
+        onclick="window.loopAdminLogin()">
+        Continue as @loop
+      </button>
+
+      <p class="tiny muted">Loop demo version</p>
+      <p id="loginStatus" class="login-status" aria-live="polite"></p>
     </div>
   </section>
 
@@ -40,7 +52,7 @@
 
       <div class="sidebar-bottom">
         <div id="sidebarUser" class="sidebar-user"></div>
-        <button id="logoutBtn" class="nav-button logout-button">↪ <span>Log out</span></button>
+        <button id="logoutBtn" class="nav-button logout-button" type="button">↪ <span>Log out</span></button>
       </div>
     </aside>
 
@@ -64,7 +76,6 @@
             <button class="primary-button" type="submit">Post</button>
           </div>
         </form>
-
         <div id="feed" class="feed"></div>
       </section>
 
@@ -85,17 +96,14 @@
 
         <div class="bot-layout">
           <div class="bot-list">
-            <button class="bot-choice selected" data-bot="byte">
-              <span class="bot-avatar">B</span>
-              <span><strong>Byte</strong><small>Loop Bot</small></span>
+            <button class="bot-choice selected" data-bot="byte" type="button">
+              <span class="bot-avatar">B</span><span><strong>Byte</strong><small>Loop Bot</small></span>
             </button>
-            <button class="bot-choice" data-bot="zara">
-              <span class="bot-avatar">Z</span>
-              <span><strong>Zara</strong><small>Loop Bot</small></span>
+            <button class="bot-choice" data-bot="zara" type="button">
+              <span class="bot-avatar">Z</span><span><strong>Zara</strong><small>Loop Bot</small></span>
             </button>
-            <button class="bot-choice" data-bot="glitch">
-              <span class="bot-avatar">G</span>
-              <span><strong>Glitch</strong><small>Loop Bot</small></span>
+            <button class="bot-choice" data-bot="glitch" type="button">
+              <span class="bot-avatar">G</span><span><strong>Glitch</strong><small>Loop Bot</small></span>
             </button>
           </div>
 
@@ -103,7 +111,7 @@
             <div id="chatHeader" class="chat-header">Chat with Byte</div>
             <div id="chatMessages" class="chat-messages"></div>
             <form id="chatForm" class="chat-form">
-              <input id="chatInput" placeholder="Message..." maxlength="500" autocomplete="off" required>
+              <input id="chatInput" maxlength="500" placeholder="Message..." required>
               <button class="primary-button" type="submit">Send</button>
             </form>
           </div>
@@ -111,18 +119,12 @@
       </section>
 
       <section id="page-saved" class="page hidden">
-        <div class="page-heading">
-          <h1>Saved</h1>
-          <p class="muted">Posts you've saved.</p>
-        </div>
+        <div class="page-heading"><h1>Saved</h1><p class="muted">Posts you've saved.</p></div>
         <div id="savedFeed" class="feed"></div>
       </section>
 
       <section id="page-notifications" class="page hidden">
-        <div class="page-heading">
-          <h1>Notifications</h1>
-          <p class="muted">Your latest Loop activity.</p>
-        </div>
+        <div class="page-heading"><h1>Notifications</h1><p class="muted">Your latest Loop activity.</p></div>
         <div id="notificationsList" class="notification-list"></div>
       </section>
 
@@ -131,10 +133,7 @@
       </section>
 
       <section id="page-admin" class="page hidden">
-        <div class="page-heading">
-          <h1>Admin Panel</h1>
-          <p class="muted">Loop administration demo.</p>
-        </div>
+        <div class="page-heading"><h1>Admin Panel</h1><p class="muted">Loop administration demo.</p></div>
         <div id="adminStats" class="stats-grid"></div>
         <h2>Users</h2>
         <div id="adminUsers" class="admin-list"></div>
@@ -145,7 +144,5 @@
       <div id="toast" class="toast hidden" role="status"></div>
     </main>
   </div>
-
-  <script src="script.js" defer></script>
 </body>
 </html>
