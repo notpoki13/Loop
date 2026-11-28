@@ -1,35 +1,49 @@
+
 "use strict";
 
-/* LOOP 1.2
-   Static GitHub Pages demo.
-   Data is stored locally in this browser only.
-*/
+const STORAGE_KEY = "loop_1_3_database";
 
-const STORAGE_KEY = "loop_1_2_database";
-
-const BOT_INFO = {
+const BOTS = {
   byte: { id: "bot_byte", username: "byte", name: "Byte" },
   zara: { id: "bot_zara", username: "zara", name: "Zara" },
   glitch: { id: "bot_glitch", username: "glitch", name: "Glitch" }
 };
 
-let db;
+let db = null;
 let currentPage = "home";
 let selectedBot = "byte";
 let toastTimer = null;
+
+function el(id) {
+  return document.getElementById(id);
+}
 
 function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[c]);
+}
+
+function showToast(message) {
+  const toast = el("toast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+}
+
+function saveDatabase() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  } catch (error) {
+    console.error("Storage error:", error);
+    showToast("Could not save. Browser storage may be full.");
+  }
 }
 
 function loadDatabase() {
@@ -37,41 +51,22 @@ function loadDatabase() {
     const saved = localStorage.getItem(STORAGE_KEY);
     db = saved ? JSON.parse(saved) : null;
   } catch (error) {
-    console.error("Loop storage could not be read:", error);
+    console.error("Could not load saved data:", error);
     db = null;
   }
 
-  if (!db || typeof db !== "object") {
-    db = {
-      users: [],
-      posts: [],
-      notifications: [],
-      chats: {},
-      currentUserId: null
-    };
-  }
-
+  if (!db || typeof db !== "object") db = {};
   if (!Array.isArray(db.users)) db.users = [];
   if (!Array.isArray(db.posts)) db.posts = [];
   if (!Array.isArray(db.notifications)) db.notifications = [];
   if (!db.chats || typeof db.chats !== "object") db.chats = {};
 
-  ensureOfficialAccount();
-  ensureBots();
+  ensureAccounts();
   saveDatabase();
 }
 
-function saveDatabase() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-  } catch (error) {
-    console.error("Loop could not save its data:", error);
-    showToast("Couldn't save. Your browser storage may be full.");
-  }
-}
-
-function ensureOfficialAccount() {
-  let official = db.users.find(user => user.id === "loop_official_admin");
+function ensureAccounts() {
+  let official = db.users.find(u => u.id === "loop_official_admin");
 
   if (!official) {
     official = {
@@ -88,11 +83,10 @@ function ensureOfficialAccount() {
   official.username = "loop";
   official.isAdmin = true;
   official.verified = true;
-}
+  official.banned = false;
 
-function ensureBots() {
-  Object.values(BOT_INFO).forEach(bot => {
-    if (!db.users.some(user => user.id === bot.id)) {
+  Object.values(BOTS).forEach(bot => {
+    if (!db.users.some(u => u.id === bot.id)) {
       db.users.push({
         id: bot.id,
         username: bot.username,
@@ -104,25 +98,34 @@ function ensureBots() {
       });
     }
   });
+
+  db.posts.forEach(post => {
+    if (!Array.isArray(post.likes)) post.likes = [];
+    if (!Array.isArray(post.savedBy)) post.savedBy = [];
+    if (!Array.isArray(post.comments)) post.comments = [];
+  });
 }
 
-function getCurrentUser() {
-  return db.users.find(user => user.id === db.currentUserId && !user.banned) || null;
+function currentUser() {
+  return db?.users.find(u => u.id === db.currentUserId && !u.banned) || null;
 }
 
-function isOfficial(user = getCurrentUser()) {
-  return Boolean(user && user.id === "loop_official_admin");
+function isAdmin() {
+  return currentUser()?.id === "loop_official_admin";
 }
 
-function showToast(message) {
-  const toast = document.getElementById("toast");
-  if (!toast) return;
+function userLabel(user) {
+  if (!user) return "Unknown";
+  return "@" + escapeHTML(user.username) +
+    (user.verified ? ' <span class="verified">✓</span>' : "");
+}
 
-  toast.textContent = message;
-  toast.classList.remove("hidden");
-
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+function formatDate(timestamp) {
+  try {
+    return new Date(timestamp).toLocaleString();
+  } catch {
+    return "Recently";
+  }
 }
 
 function notify(message) {
@@ -135,46 +138,32 @@ function notify(message) {
   saveDatabase();
 }
 
-function formatDate(timestamp) {
+/* LOGIN */
+
+function loginOfficial() {
   try {
-    return new Date(timestamp).toLocaleString();
-  } catch {
-    return "Recently";
+    if (!db) loadDatabase();
+
+    const official = db.users.find(u => u.id === "loop_official_admin");
+    if (!official) {
+      if (el("loginStatus")) el("loginStatus").textContent = "Admin account could not be loaded.";
+      return;
+    }
+
+    official.banned = false;
+    db.currentUserId = official.id;
+    saveDatabase();
+    enterApp();
+    showToast("Welcome, @loop!");
+  } catch (error) {
+    console.error("Admin login failed:", error);
+    if (el("loginStatus")) el("loginStatus").textContent = "Login error. Reload the page and try again.";
   }
 }
 
-function getUser(username) {
-  return db.users.find(user => user.username.toLowerCase() === username.toLowerCase());
-}
-
-function userLabel(user) {
-  if (!user) return "Unknown";
-  return "@" + user.username + (user.verified ? ' <span class="verified">✓</span>' : "");
-}
-
-function enterApp() {
-  const user = getCurrentUser();
-  if (!user) {
-    document.getElementById("loginScreen")?.classList.remove("hidden");
-    document.getElementById("app")?.classList.add("hidden");
-    return;
-  }
-
-  document.getElementById("loginScreen")?.classList.add("hidden");
-  document.getElementById("app")?.classList.remove("hidden");
-
-  const sidebarUser = document.getElementById("sidebarUser");
-  const topUser = document.getElementById("topUser");
-
-  if (sidebarUser) sidebarUser.innerHTML = userLabel(user);
-  if (topUser) topUser.innerHTML = userLabel(user);
-
-  document.querySelectorAll(".admin-nav").forEach(button => {
-    button.classList.toggle("hidden", !isOfficial(user));
-  });
-
-  renderAll();
-}
+/* Direct global action for the admin button.
+   This works independently of the delegated click handler. */
+window.loopAdminLogin = loginOfficial;
 
 function createAccount(username) {
   username = String(username || "").trim().replace(/^@/, "");
@@ -189,7 +178,7 @@ function createAccount(username) {
     return;
   }
 
-  if (getUser(username)) {
+  if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
     showToast("That username is already taken.");
     return;
   }
@@ -197,8 +186,8 @@ function createAccount(username) {
   const user = {
     id: makeId(),
     username,
-    isAdmin: false,
     verified: false,
+    isAdmin: false,
     banned: false,
     createdAt: Date.now()
   };
@@ -210,93 +199,109 @@ function createAccount(username) {
   enterApp();
 }
 
-function loginOfficial() {
-  const official = db.users.find(user => user.id === "loop_official_admin");
-  if (!official) return;
-
-  db.currentUserId = official.id;
-  saveDatabase();
-  enterApp();
-  showToast("Entered as @loop.");
-}
-
 function logout() {
+  if (!db) return;
   db.currentUserId = null;
   saveDatabase();
-  document.getElementById("app")?.classList.add("hidden");
-  document.getElementById("loginScreen")?.classList.remove("hidden");
-  const input = document.getElementById("usernameInput");
-  if (input) input.value = "";
+  el("app")?.classList.add("hidden");
+  el("loginScreen")?.classList.remove("hidden");
+  if (el("usernameInput")) el("usernameInput").value = "";
 }
 
-function goTo(page) {
-  const user = getCurrentUser();
+function enterApp() {
+  const user = currentUser();
+
   if (!user) {
+    el("loginScreen")?.classList.remove("hidden");
+    el("app")?.classList.add("hidden");
+    return;
+  }
+
+  el("loginScreen")?.classList.add("hidden");
+  el("app")?.classList.remove("hidden");
+
+  if (el("sidebarUser")) el("sidebarUser").innerHTML = userLabel(user);
+  if (el("topUser")) el("topUser").innerHTML = userLabel(user);
+
+  document.querySelectorAll(".admin-nav").forEach(button => {
+    button.classList.toggle("hidden", !isAdmin());
+  });
+
+  renderAll();
+}
+
+/* NAVIGATION */
+
+function goTo(page) {
+  if (!currentUser()) {
     logout();
     return;
   }
 
-  if (page === "admin" && !isOfficial(user)) {
+  const pages = ["home", "explore", "bots", "saved", "notifications", "profile", "admin"];
+  if (!pages.includes(page)) return;
+
+  if (page === "admin" && !isAdmin()) {
     showToast("Only @loop can open the Admin Panel.");
     return;
   }
 
-  const validPages = ["home", "explore", "bots", "saved", "notifications", "profile", "admin"];
-  if (!validPages.includes(page)) return;
-
   currentPage = page;
 
-  document.querySelectorAll(".page").forEach(section => section.classList.add("hidden"));
-  document.getElementById("page-" + page)?.classList.remove("hidden");
+  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+  el("page-" + page)?.classList.remove("hidden");
 
-  document.querySelectorAll(".nav-button[data-page]").forEach(button => {
+  document.querySelectorAll("[data-page]").forEach(button => {
     button.classList.toggle("active", button.dataset.page === page);
   });
 
-  const heading = document.getElementById("pageHeading");
-  if (heading) {
-    heading.textContent = {
-      home: "Home",
-      explore: "Explore",
-      bots: "Loop Bots",
-      saved: "Saved",
-      notifications: "Notifications",
-      profile: "My Profile",
-      admin: "Admin Panel"
-    }[page];
+  if (el("pageHeading")) {
+    el("pageHeading").textContent = page.charAt(0).toUpperCase() + page.slice(1);
   }
 
   renderPage(page);
 }
 
+function renderPage(page) {
+  switch (page) {
+    case "home": renderFeed(); break;
+    case "explore": renderExplore(); break;
+    case "bots": renderChat(); break;
+    case "saved": renderSaved(); break;
+    case "notifications": renderNotifications(); break;
+    case "profile": renderProfile(); break;
+    case "admin": renderAdmin(); break;
+  }
+}
+
 function renderAll() {
-  renderFeed();
-  renderExplore();
-  renderSaved();
-  renderNotifications();
-  renderProfile();
-  renderAdmin();
-  renderChat();
+  renderPage(currentPage);
   goTo(currentPage);
 }
 
+/* POSTS */
+
+function findPost(id) {
+  return db.posts.find(p => p.id === id);
+}
+
 function renderPost(post) {
-  const author = db.users.find(user => user.id === post.userId);
-  const currentUser = getCurrentUser();
-  const liked = currentUser && post.likes.includes(currentUser.id);
-  const saved = currentUser && post.savedBy.includes(currentUser.id);
-  const canDelete = currentUser && (currentUser.id === post.userId || isOfficial(currentUser));
+  const author = db.users.find(u => u.id === post.userId);
+  const user = currentUser();
+  const liked = user && post.likes.includes(user.id);
+  const saved = user && post.savedBy.includes(user.id);
+  const canDelete = user && (user.id === post.userId || isAdmin());
 
   const comments = post.comments.map(comment => {
-    const commentUser = db.users.find(user => user.id === comment.userId);
-    return `<div class="comment"><strong>${escapeHTML(commentUser ? "@" + commentUser.username : "Unknown")}:</strong> ${escapeHTML(comment.text)}</div>`;
+    const commenter = db.users.find(u => u.id === comment.userId);
+    return `<div class="comment"><strong>${userLabel(commenter)}:</strong> ${escapeHTML(comment.text)}</div>`;
   }).join("");
 
   return `
     <article class="post-card" data-post-id="${escapeHTML(post.id)}">
       <div class="post-header">
         <div class="post-author">
-          <div class="avatar">${escapeHTML((author?.username || "?").charAt(0).toUpperCase())}</div>
+          <div class="avatar">${escapeHTML((author?.username || "?")[0].toUpperCase())}</div>
           <div>
             <div class="author-name">${userLabel(author)}</div>
             <div class="post-date">${escapeHTML(formatDate(post.createdAt))}</div>
@@ -304,13 +309,17 @@ function renderPost(post) {
         </div>
         ${canDelete ? `<button class="action-button" data-action="delete-post" data-id="${escapeHTML(post.id)}">Delete</button>` : ""}
       </div>
+
       <div class="post-text">${escapeHTML(post.text)}</div>
+
       <div class="post-actions">
         <button class="action-button ${liked ? "active" : ""}" data-action="like" data-id="${escapeHTML(post.id)}">♥ ${post.likes.length}</button>
         <button class="action-button" data-action="focus-comment" data-id="${escapeHTML(post.id)}">Comment ${post.comments.length}</button>
         <button class="action-button ${saved ? "active" : ""}" data-action="save" data-id="${escapeHTML(post.id)}">${saved ? "Saved" : "Save"}</button>
       </div>
+
       <div class="comments">${comments}</div>
+
       <form class="comment-box" data-form="comment" data-id="${escapeHTML(post.id)}">
         <input name="comment" maxlength="300" placeholder="Write a comment..." required>
         <button class="secondary-button" type="submit">Send</button>
@@ -320,7 +329,7 @@ function renderPost(post) {
 }
 
 function renderFeed() {
-  const feed = document.getElementById("feed");
+  const feed = el("feed");
   if (!feed) return;
 
   const posts = [...db.posts].sort((a, b) => b.createdAt - a.createdAt);
@@ -330,15 +339,15 @@ function renderFeed() {
 }
 
 function renderExplore() {
-  const feed = document.getElementById("exploreFeed");
+  const feed = el("exploreFeed");
   if (!feed) return;
 
-  const search = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-  const posts = [...db.posts].sort((a, b) => b.createdAt - a.createdAt).filter(post => {
-    const author = db.users.find(user => user.id === post.userId);
-    return post.text.toLowerCase().includes(search) ||
-      (author && author.username.toLowerCase().includes(search));
-  });
+  const query = (el("searchInput")?.value || "").toLowerCase().trim();
+  const posts = [...db.posts].filter(post => {
+    const author = db.users.find(u => u.id === post.userId);
+    return post.text.toLowerCase().includes(query) ||
+      (author && author.username.toLowerCase().includes(query));
+  }).sort((a, b) => b.createdAt - a.createdAt);
 
   feed.innerHTML = posts.length
     ? posts.map(renderPost).join("")
@@ -346,25 +355,20 @@ function renderExplore() {
 }
 
 function renderSaved() {
-  const feed = document.getElementById("savedFeed");
+  const feed = el("savedFeed");
   if (!feed) return;
 
-  const user = getCurrentUser();
-  const posts = db.posts.filter(post => post.savedBy.includes(user?.id));
+  const user = currentUser();
+  const posts = db.posts.filter(p => p.savedBy.includes(user?.id));
   feed.innerHTML = posts.length
     ? posts.sort((a, b) => b.createdAt - a.createdAt).map(renderPost).join("")
     : '<div class="empty-state">You have no saved posts yet.</div>';
 }
 
 function publishPost(text) {
-  const user = getCurrentUser();
-  if (!user || user.banned) return;
-
+  const user = currentUser();
   text = String(text || "").trim();
-  if (!text) {
-    showToast("Write something before posting.");
-    return;
-  }
+  if (!user || !text) return;
 
   const post = {
     id: makeId(),
@@ -377,34 +381,26 @@ function publishPost(text) {
   };
 
   db.posts.unshift(post);
+
+  if (isAdmin()) botReactToPost(post);
+
   notify("Your post was published.");
-
-  if (isOfficial(user)) {
-    reactToOfficialPost(post);
-  }
-
   saveDatabase();
   renderAll();
   showToast("Your post is live!");
 }
 
-function findPost(id) {
-  return db.posts.find(post => post.id === id);
-}
-
 function toggleLike(id) {
-  const user = getCurrentUser();
   const post = findPost(id);
-  if (!user || !post) return;
+  const user = currentUser();
+  if (!post || !user) return;
 
   const index = post.likes.indexOf(user.id);
-  if (index >= 0) {
-    post.likes.splice(index, 1);
-  } else {
+  if (index === -1) {
     post.likes.push(user.id);
-    if (post.userId !== user.id) {
-      notify("@" + user.username + " liked your post.");
-    }
+    if (post.userId !== user.id) notify("@" + user.username + " liked your post.");
+  } else {
+    post.likes.splice(index, 1);
   }
 
   saveDatabase();
@@ -412,17 +408,17 @@ function toggleLike(id) {
 }
 
 function toggleSave(id) {
-  const user = getCurrentUser();
   const post = findPost(id);
-  if (!user || !post) return;
+  const user = currentUser();
+  if (!post || !user) return;
 
   const index = post.savedBy.indexOf(user.id);
-  if (index >= 0) {
-    post.savedBy.splice(index, 1);
-    showToast("Removed from Saved.");
-  } else {
+  if (index === -1) {
     post.savedBy.push(user.id);
     showToast("Post saved.");
+  } else {
+    post.savedBy.splice(index, 1);
+    showToast("Removed from Saved.");
   }
 
   saveDatabase();
@@ -430,11 +426,10 @@ function toggleSave(id) {
 }
 
 function addComment(id, text) {
-  const user = getCurrentUser();
   const post = findPost(id);
+  const user = currentUser();
   text = String(text || "").trim();
-
-  if (!user || !post || !text) return;
+  if (!post || !user || !text) return;
 
   post.comments.push({
     id: makeId(),
@@ -443,36 +438,32 @@ function addComment(id, text) {
     createdAt: Date.now()
   });
 
-  if (post.userId !== user.id) {
-    notify("@" + user.username + " commented on your post.");
-  }
-
-  if (isOfficial(user)) {
-    addBotPostReaction(post);
-  }
+  if (isAdmin()) botReactToComment(post);
 
   saveDatabase();
   renderAll();
 }
 
 function deletePost(id) {
-  const user = getCurrentUser();
   const post = findPost(id);
-  if (!user || !post) return;
+  const user = currentUser();
+  if (!post || !user) return;
 
-  if (post.userId !== user.id && !isOfficial(user)) {
+  if (post.userId !== user.id && !isAdmin()) {
     showToast("You can't delete that post.");
     return;
   }
 
-  db.posts = db.posts.filter(item => item.id !== id);
+  db.posts = db.posts.filter(p => p.id !== id);
   saveDatabase();
   renderAll();
   showToast("Post deleted.");
 }
 
-function reactToOfficialPost(post) {
-  const reactions = [
+/* BOTS */
+
+function botReactToPost(post) {
+  const messages = [
     "Wait, @loop just posted!",
     "Is that a new post from @loop?",
     "Oh, @loop is here!",
@@ -480,21 +471,22 @@ function reactToOfficialPost(post) {
     "@loop just shared something!"
   ];
 
+  const bots = Object.values(BOTS);
   const count = 1 + Math.floor(Math.random() * 3);
 
-  Object.values(BOT_INFO).slice(0, count).forEach((bot, index) => {
+  bots.slice(0, count).forEach((bot, index) => {
     post.comments.push({
       id: makeId(),
       userId: bot.id,
-      text: reactions[(index + Math.floor(Math.random() * reactions.length)) % reactions.length],
+      text: messages[Math.floor(Math.random() * messages.length)],
       createdAt: Date.now() + index
     });
   });
 }
 
-function addBotPostReaction(post) {
-  const bot = Object.values(BOT_INFO)[Math.floor(Math.random() * 3)];
-  const reactions = [
+function botReactToComment(post) {
+  const bot = Object.values(BOTS)[Math.floor(Math.random() * 3)];
+  const messages = [
     "@loop replied? Didn't expect that!",
     "Wait, @loop is talking here!",
     "That's @loop!",
@@ -504,200 +496,44 @@ function addBotPostReaction(post) {
   post.comments.push({
     id: makeId(),
     userId: bot.id,
-    text: reactions[Math.floor(Math.random() * reactions.length)],
+    text: messages[Math.floor(Math.random() * messages.length)],
     createdAt: Date.now()
   });
 }
 
-function renderNotifications() {
-  const list = document.getElementById("notificationsList");
-  if (!list) return;
-
-  list.innerHTML = db.notifications.length
-    ? db.notifications.map(item => `
-        <div class="notification-item">
-          <div>${escapeHTML(item.message)}</div>
-          <small class="muted">${escapeHTML(formatDate(item.createdAt))}</small>
-        </div>
-      `).join("")
-    : '<div class="empty-state">No notifications yet.</div>';
+function getChat(key) {
+  if (!Array.isArray(db.chats[key])) db.chats[key] = [];
+  return db.chats[key];
 }
 
-function renderProfile() {
-  const container = document.getElementById("profileContent");
-  const user = getCurrentUser();
-  if (!container || !user) return;
+function chooseBot(key) {
+  if (!BOTS[key]) return;
+  selectedBot = key;
 
-  const posts = db.posts.filter(post => post.userId === user.id);
-
-  container.innerHTML = `
-    <div class="profile-card">
-      <div class="profile-top">
-        <div class="avatar">${escapeHTML(user.username.charAt(0).toUpperCase())}</div>
-        <div>
-          <h1>${userLabel(user)}</h1>
-          <p class="muted">@${escapeHTML(user.username)}</p>
-          <p class="muted tiny">${user.isAdmin ? "Loop administrator demo account" : "Loop member"}</p>
-        </div>
-      </div>
-      <p>${posts.length} posts</p>
-    </div>
-    <h2>Your Posts</h2>
-    <div class="feed">
-      ${posts.length ? posts.sort((a, b) => b.createdAt - a.createdAt).map(renderPost).join("") : '<div class="empty-state">You haven't posted anything yet.</div>'}
-    </div>
-  `;
-}
-
-function renderAdmin() {
-  const stats = document.getElementById("adminStats");
-  const users = document.getElementById("adminUsers");
-  const posts = document.getElementById("adminPosts");
-
-  if (!stats || !users || !posts || !isOfficial()) return;
-
-  stats.innerHTML = `
-    <div class="stat-card"><strong>${db.users.filter(user => !user.isBot).length}</strong><span class="muted">Accounts</span></div>
-    <div class="stat-card"><strong>${db.posts.length}</strong><span class="muted">Posts</span></div>
-    <div class="stat-card"><strong>${db.users.filter(user => user.isBot).length}</strong><span class="muted">Bots</span></div>
-  `;
-
-  users.innerHTML = db.users.filter(user => !user.isBot).map(user => `
-    <div class="admin-card admin-row">
-      <div>
-        <strong>${userLabel(user)}</strong>
-        <div class="muted tiny">${user.isAdmin ? "Admin" : "Member"} ${user.banned ? "• Banned" : ""}</div>
-      </div>
-      <div class="admin-actions">
-        ${user.id !== "loop_official_admin" ? `
-          <button class="secondary-button" data-action="verify-user" data-id="${escapeHTML(user.id)}">${user.verified ? "Unverify" : "Verify"}</button>
-          <button class="${user.banned ? "secondary-button" : "danger-button"}" data-action="ban-user" data-id="${escapeHTML(user.id)}">${user.banned ? "Unban" : "Ban"}</button>
-        ` : '<span class="verified">Official Admin</span>'}
-      </div>
-    </div>
-  `).join("");
-
-  posts.innerHTML = db.posts.length ? db.posts.map(post => {
-    const author = db.users.find(user => user.id === post.userId);
-    return `
-      <div class="admin-card admin-row">
-        <div>
-          <strong>${escapeHTML(author ? "@" + author.username : "Unknown")}</strong>
-          <div class="muted tiny">${escapeHTML(post.text.slice(0, 100))}</div>
-        </div>
-        <button class="danger-button" data-action="admin-delete-post" data-id="${escapeHTML(post.id)}">Delete</button>
-      </div>
-    `;
-  }).join("") : '<div class="empty-state">No posts to manage.</div>';
-}
-
-function adminAction(action, id) {
-  if (!isOfficial()) {
-    showToast("Admin access required.");
-    return;
-  }
-
-  const user = db.users.find(item => item.id === id);
-
-  if (action === "verify-user" && user && user.id !== "loop_official_admin") {
-    user.verified = !user.verified;
-    showToast(user.verified ? "User verified." : "Verification removed.");
-  }
-
-  if (action === "ban-user" && user && user.id !== "loop_official_admin") {
-    user.banned = !user.banned;
-
-    if (db.currentUserId === user.id && user.banned) {
-      db.currentUserId = null;
-    }
-
-    showToast(user.banned ? "User banned in this browser demo." : "User unbanned.");
-  }
-
-  if (action === "admin-delete-post") {
-    db.posts = db.posts.filter(post => post.id !== id);
-    showToast("Post deleted.");
-  }
-
-  saveDatabase();
-  if (getCurrentUser()) renderAll();
-  else logout();
-}
-
-/* BOT CHAT */
-
-function getChat(botKey) {
-  if (!Array.isArray(db.chats[botKey])) db.chats[botKey] = [];
-  return db.chats[botKey];
-}
-
-function renderChat() {
-  const messages = document.getElementById("chatMessages");
-  const header = document.getElementById("chatHeader");
-  if (!messages || !header) return;
-
-  const bot = BOT_INFO[selectedBot] || BOT_INFO.byte;
-  header.textContent = "Chat with " + bot.name;
-
-  const chat = getChat(selectedBot);
-
-  if (!chat.length) {
-    messages.innerHTML = '<div class="empty-state">Start a conversation with ' + escapeHTML(bot.name) + '.</div>';
-    return;
-  }
-
-  messages.innerHTML = chat.map(message => `
-    <div class="chat-message ${message.from === "me" ? "mine" : ""}">
-      <span class="message-name">${message.from === "me" ? "You" : escapeHTML(bot.name)}</span>
-      ${escapeHTML(message.text)}
-    </div>
-  `).join("");
-
-  messages.scrollTop = messages.scrollHeight;
-}
-
-function chooseBot(botKey) {
-  if (!BOT_INFO[botKey]) return;
-
-  selectedBot = botKey;
-  document.querySelectorAll(".bot-choice").forEach(button => {
-    button.classList.toggle("selected", button.dataset.bot === botKey);
+  document.querySelectorAll("[data-bot]").forEach(button => {
+    button.classList.toggle("selected", button.dataset.bot === key);
   });
 
   renderChat();
 }
 
-function botResponse(text) {
-  const user = getCurrentUser();
-  const message = text.toLowerCase();
-  const official = isOfficial(user);
-
-  if (official) {
-    const surprised = [
+function botReply(text) {
+  if (isAdmin()) {
+    const reactions = [
       "Wait, @loop is talking to me!",
       "Oh! It's @loop!",
       "I didn't expect a message from @loop!",
       "@loop just messaged me. That's unexpected!",
       "Hold on, @loop is here!"
     ];
-    return surprised[Math.floor(Math.random() * surprised.length)];
+    return reactions[Math.floor(Math.random() * reactions.length)];
   }
 
-  if (message.includes("hello") || message.includes("hi") || message.includes("hey")) {
-    return "Hello! What's up?";
-  }
+  const lower = text.toLowerCase();
 
-  if (message.includes("how are you")) {
-    return "I'm doing fine. How can I help?";
-  }
-
-  if (message.includes("loop")) {
-    return "You're chatting inside Loop.";
-  }
-
-  if (message.includes("?")) {
-    return "That's a good question. I'm a demo bot, so my replies are limited.";
-  }
+  if (/hello|hi|hey/.test(lower)) return "Hello! What's up?";
+  if (lower.includes("how are you")) return "I'm doing fine. How can I help?";
+  if (lower.includes("?")) return "That's a good question. I'm a demo bot, so my replies are limited.";
 
   const replies = [
     "Got it.",
@@ -713,31 +549,163 @@ function botResponse(text) {
 }
 
 function sendBotMessage(text) {
-  const user = getCurrentUser();
+  const user = currentUser();
   text = String(text || "").trim();
-
   if (!user || !text) return;
 
   const chat = getChat(selectedBot);
-  chat.push({ id: makeId(), from: "me", text: text.slice(0, 500), createdAt: Date.now() });
-
-  const reply = botResponse(text);
-  chat.push({ id: makeId(), from: "bot", text: reply, createdAt: Date.now() + 1 });
+  chat.push({ id: makeId(), from: "me", text: text.slice(0, 500) });
+  chat.push({ id: makeId(), from: "bot", text: botReply(text) });
 
   saveDatabase();
   renderChat();
 }
 
-/* EVENT HANDLING
-   One delegated click handler keeps buttons working even when
-   posts and other page content are re-rendered.
-*/
+function renderChat() {
+  const messages = el("chatMessages");
+  const header = el("chatHeader");
+  if (!messages || !header) return;
+
+  const bot = BOTS[selectedBot];
+  header.textContent = "Chat with " + bot.name;
+
+  const chat = getChat(selectedBot);
+  if (!chat.length) {
+    messages.innerHTML = `<div class="empty-state">Start a conversation with ${escapeHTML(bot.name)}.</div>`;
+    return;
+  }
+
+  messages.innerHTML = chat.map(message => `
+    <div class="chat-message ${message.from === "me" ? "mine" : ""}">
+      <span class="message-name">${message.from === "me" ? "You" : escapeHTML(bot.name)}</span>
+      ${escapeHTML(message.text)}
+    </div>
+  `).join("");
+
+  messages.scrollTop = messages.scrollHeight;
+}
+
+/* PROFILE, NOTIFICATIONS, ADMIN */
+
+function renderNotifications() {
+  const list = el("notificationsList");
+  if (!list) return;
+
+  list.innerHTML = db.notifications.length
+    ? db.notifications.map(item => `
+        <div class="notification-item">
+          <div>${escapeHTML(item.message)}</div>
+          <small class="muted">${escapeHTML(formatDate(item.createdAt))}</small>
+        </div>
+      `).join("")
+    : '<div class="empty-state">No notifications yet.</div>';
+}
+
+function renderProfile() {
+  const container = el("profileContent");
+  const user = currentUser();
+  if (!container || !user) return;
+
+  const posts = db.posts.filter(p => p.userId === user.id);
+
+  container.innerHTML = `
+    <div class="profile-card">
+      <div class="profile-top">
+        <div class="avatar">${escapeHTML(user.username[0].toUpperCase())}</div>
+        <div>
+          <h1>${userLabel(user)}</h1>
+          <p class="muted">@${escapeHTML(user.username)}</p>
+          <p class="muted tiny">${isAdmin() ? "Loop administrator demo account" : "Loop member"}</p>
+        </div>
+      </div>
+      <p>${posts.length} posts</p>
+    </div>
+    <h2>Your Posts</h2>
+    <div class="feed">
+      ${posts.length ? posts.sort((a,b) => b.createdAt-a.createdAt).map(renderPost).join("") : '<div class="empty-state">You haven’t posted anything yet.</div>'}
+    </div>
+  `;
+}
+
+function renderAdmin() {
+  if (!isAdmin()) return;
+
+  const stats = el("adminStats");
+  const users = el("adminUsers");
+  const posts = el("adminPosts");
+  if (!stats || !users || !posts) return;
+
+  stats.innerHTML = `
+    <div class="stat-card"><strong>${db.users.filter(u => !u.isBot).length}</strong><span class="muted">Accounts</span></div>
+    <div class="stat-card"><strong>${db.posts.length}</strong><span class="muted">Posts</span></div>
+    <div class="stat-card"><strong>${db.users.filter(u => u.isBot).length}</strong><span class="muted">Bots</span></div>
+  `;
+
+  users.innerHTML = db.users.filter(u => !u.isBot).map(user => `
+    <div class="admin-card admin-row">
+      <div>
+        <strong>${userLabel(user)}</strong>
+        <div class="muted tiny">${user.banned ? "Banned" : user.isAdmin ? "Admin" : "Member"}</div>
+      </div>
+      <div class="admin-actions">
+        ${user.id !== "loop_official_admin" ? `
+          <button class="secondary-button" data-action="verify-user" data-id="${escapeHTML(user.id)}">${user.verified ? "Unverify" : "Verify"}</button>
+          <button class="${user.banned ? "secondary-button" : "danger-button"}" data-action="ban-user" data-id="${escapeHTML(user.id)}">${user.banned ? "Unban" : "Ban"}</button>
+        ` : '<span class="verified">Official Admin</span>'}
+      </div>
+    </div>
+  `).join("");
+
+  posts.innerHTML = db.posts.length ? db.posts.map(post => {
+    const author = db.users.find(u => u.id === post.userId);
+    return `
+      <div class="admin-card admin-row">
+        <div>
+          <strong>${escapeHTML(author ? "@" + author.username : "Unknown")}</strong>
+          <div class="muted tiny">${escapeHTML(post.text.slice(0, 100))}</div>
+        </div>
+        <button class="danger-button" data-action="admin-delete-post" data-id="${escapeHTML(post.id)}">Delete</button>
+      </div>
+    `;
+  }).join("") : '<div class="empty-state">No posts to manage.</div>';
+}
+
+function adminAction(action, id) {
+  if (!isAdmin()) {
+    showToast("Admin access required.");
+    return;
+  }
+
+  const user = db.users.find(u => u.id === id);
+
+  if (action === "verify-user" && user && user.id !== "loop_official_admin") {
+    user.verified = !user.verified;
+    showToast(user.verified ? "User verified." : "Verification removed.");
+  }
+
+  if (action === "ban-user" && user && user.id !== "loop_official_admin") {
+    user.banned = !user.banned;
+    if (user.banned && db.currentUserId === user.id) db.currentUserId = null;
+    showToast(user.banned ? "User banned in this demo." : "User unbanned.");
+  }
+
+  if (action === "admin-delete-post") {
+    db.posts = db.posts.filter(p => p.id !== id);
+    showToast("Post deleted.");
+  }
+
+  saveDatabase();
+  if (currentUser()) renderAll();
+  else logout();
+}
+
+/* CENTRAL EVENT HANDLING */
 
 document.addEventListener("click", event => {
-  const pageLink = event.target.closest("[data-page]");
-  if (pageLink) {
+  const pageButton = event.target.closest("[data-page]");
+  if (pageButton) {
     event.preventDefault();
-    goTo(pageLink.dataset.page);
+    goTo(pageButton.dataset.page);
     return;
   }
 
@@ -754,29 +722,14 @@ document.addEventListener("click", event => {
   const id = actionButton.dataset.id;
 
   switch (action) {
-    case "like":
-      toggleLike(id);
-      break;
-
-    case "save":
-      toggleSave(id);
-      break;
-
-    case "delete-post":
-    case "admin-delete-post":
-      deletePost(id);
-      break;
-
-    case "focus-comment": {
-      const card = actionButton.closest(".post-card");
-      const input = card?.querySelector('input[name="comment"]');
-      input?.focus();
-      break;
-    }
-
+    case "like": toggleLike(id); break;
+    case "save": toggleSave(id); break;
+    case "delete-post": deletePost(id); break;
+    case "admin-delete-post": adminAction(action, id); break;
     case "verify-user":
-    case "ban-user":
-      adminAction(action, id);
+    case "ban-user": adminAction(action, id); break;
+    case "focus-comment":
+      actionButton.closest(".post-card")?.querySelector('input[name="comment"]')?.focus();
       break;
   }
 });
@@ -786,13 +739,13 @@ document.addEventListener("submit", event => {
 
   if (form.id === "loginForm") {
     event.preventDefault();
-    createAccount(document.getElementById("usernameInput")?.value);
+    createAccount(el("usernameInput")?.value);
     return;
   }
 
   if (form.id === "postForm") {
     event.preventDefault();
-    const input = document.getElementById("postInput");
+    const input = el("postInput");
     publishPost(input?.value);
     if (input) input.value = "";
     return;
@@ -800,10 +753,9 @@ document.addEventListener("submit", event => {
 
   if (form.id === "chatForm") {
     event.preventDefault();
-    const input = document.getElementById("chatInput");
-    const value = input?.value || "";
-    if (value.trim()) {
-      sendBotMessage(value);
+    const input = el("chatInput");
+    if (input?.value.trim()) {
+      sendBotMessage(input.value);
       input.value = "";
     }
     return;
@@ -811,40 +763,40 @@ document.addEventListener("submit", event => {
 
   if (form.matches('[data-form="comment"]')) {
     event.preventDefault();
-    const input = form.querySelector('input[name="comment"]');
-    addComment(form.dataset.id, input?.value);
-    return;
+    addComment(form.dataset.id, form.querySelector('[name="comment"]')?.value);
   }
 });
 
 document.addEventListener("input", event => {
-  if (event.target.id === "searchInput") {
-    renderExplore();
-  }
+  if (event.target.id === "searchInput") renderExplore();
 });
 
+/* STARTUP */
+
 function initializeLoop() {
-  loadDatabase();
+  try {
+    loadDatabase();
 
-  const adminButton = document.getElementById("adminLoginBtn");
-  if (adminButton) adminButton.addEventListener("click", loginOfficial);
+    el("logoutBtn")?.addEventListener("click", logout);
 
-  const logoutButton = document.getElementById("logoutBtn");
-  if (logoutButton) logoutButton.addEventListener("click", logout);
+    if (currentUser()) {
+      enterApp();
+    } else {
+      el("loginScreen")?.classList.remove("hidden");
+      el("app")?.classList.add("hidden");
+    }
 
-  if (getCurrentUser()) {
-    enterApp();
-  } else {
-    document.getElementById("loginScreen")?.classList.remove("hidden");
-    document.getElementById("app")?.classList.add("hidden");
+    console.log("Loop 1.3 initialized.");
+  } catch (error) {
+    console.error("Loop startup error:", error);
+    const status = el("loginStatus");
+    if (status) status.textContent = "Loop couldn't start. Check that script.js was fully replaced.";
   }
-
-  console.log("Loop initialized successfully.");
 }
 
 window.addEventListener("error", event => {
   console.error("Loop error:", event.message, event.filename, event.lineno);
-  showToast("A script error occurred. Check that all three files were replaced.");
+  showToast("A script error occurred. Reload Loop and check the files.");
 });
 
 window.addEventListener("unhandledrejection", event => {
