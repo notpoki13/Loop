@@ -461,3 +461,152 @@ h2 {
     padding: 12px;
   }
 }
+.loop-bots-button {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 999;
+  background: #20c878;
+  color: #071b11;
+  border: 0;
+  border-radius: 25px;
+  padding: 13px 23px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.loop-bots-panel {
+  position: fixed;
+  z-index: 1000;
+  right: 20px;
+  bottom: 80px;
+  width: min(370px, calc(100vw - 30px));
+  height: 490px;
+  background: #15191e;
+  color: white;
+  border: 1px solid #303740;
+  border-radius: 17px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 45px #0009;
+}
+
+.loop-bots-panel.hidden {
+  display: none;
+}
+
+.loop-bots-header {
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #303740;
+}
+
+.loop-bots-header h2 {
+  margin: 0 0 4px;
+}
+
+.loop-bots-header small {
+  color: #9aa5b1;
+}
+
+.loop-bots-header button {
+  background: transparent;
+  color: white;
+  border: 0;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.loop-bots-list {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid #303740;
+}
+
+.loop-bots-list button {
+  background: #252c34;
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px;
+  cursor: pointer;
+}
+
+.loop-bots-list span {
+  color: #20c878;
+  font-size: 10px;
+}
+
+.loop-bot-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#loopBotMessages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.loop-bot-message {
+  padding: 10px 12px;
+  margin: 8px 0;
+  max-width: 85%;
+  border-radius: 12px;
+  background: #252c34;
+  overflow-wrap: anywhere;
+}
+
+.loop-bot-message.user {
+  margin-left: auto;
+  background: #176b49;
+}
+
+.loop-bot-message strong {
+  display: block;
+  font-size: 11px;
+  color: #20c878;
+  margin-bottom: 4px;
+}
+
+.loop-bot-message.shocked {
+  border: 1px solid #20c878;
+}
+
+#loopBotForm {
+  display: flex;
+  padding: 10px;
+  gap: 8px;
+  border-top: 1px solid #303740;
+}
+
+#loopBotInput {
+  flex: 1;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #38414c;
+  border-radius: 9px;
+  background: #20262d;
+  color: white;
+}
+
+#loopBotForm button {
+  background: #20c878;
+  color: #071b11;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 15px;
+  font-weight: bold;
+}
+
+.bot-empty {
+  color: #9aa5b1;
+  text-align: center;
+  margin-top: 35px;
+}
