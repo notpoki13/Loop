@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101015">
+
+  <title>Loop - Share Your World</title>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header class="topbar">
+    <div class="logo">loop<span>.</span></div>
+
+    <input
+      type="search"
+      id="searchInput"
+      placeholder="Search videos..."
+    >
+
+    <button class="upload-button" id="openUpload">
+      + Create
+    </button>
+  </header>
+
+  <div class="app-layout">
+
+    <aside class="sidebar">
+      <nav>
+        <button class="nav-item active" data-page="For You">⌂ For You</button>
+        <button class="nav-item" data-page="Following">◎ Following</button>
+        <button class="nav-item" data-page="Discover">⌕ Discover</button>
+        <button class="nav-item" data-page="Bookmarks">♧ Bookmarks</button>
+        <button class="nav-item" data-page="Inbox">✉ Inbox</button>
+        <button class="nav-item" data-page="Profile">◉ Profile</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p>LOOP SOCIAL</p>
+        <small>Share your world.</small>
+      </div>
+    </aside>
+
+    <main class="main-content">
+
+      <div class="feed-heading">
+        <h1 id="pageTitle">For You</h1>
+        <p>Discover something new.</p>
+      </div>
+
+      <div class="feed-tabs">
+        <button class="tab active" data-feed="For You">For You</button>
+        <button class="tab" data-feed="Following">Following</button>
+      </div>
+
+      <section id="videoFeed" class="video-feed"></section>
+
+    </main>
+
+  </div>
+
+  <!-- Upload window -->
+
+  <div class="modal" id="uploadModal">
+
+    <div class="modal-content">
+
+      <button class="close-button" id="closeUpload">×</button>
+
+      <h2>Create a video</h2>
+
+      <label for="videoFile">Choose your video</label>
+      <input type="file" id="videoFile" accept="video/*">
+
+      <label for="videoCaption">Caption</label>
+      <textarea
+        id="videoCaption"
+        placeholder="What's happening?"
+        maxlength="500"
+      ></textarea>
+
+      <label for="creatorName">Creator name</label>
+      <input
+        id="creatorName"
+        type="text"
+        maxlength="24"
+        placeholder="Your username"
+        value="You"
+      >
+
+      <button class="publish-button" id="publishVideo">
+        Publish video
+      </button>
+
+      <p class="modal-note">
+        Prototype: videos are only stored in this browser session.
+      </p>
+
+    </div>
+
+  </div>
+
+  <nav class="mobile-nav">
+    <button data-page="For You">⌂</button>
+    <button data-page="Discover">⌕</button>
+    <button id="mobileUpload">＋</button>
+    <button data-page="Bookmarks">♧</button>
+    <button data-page="Profile">◉</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="script.js"></script>
+
+</body>
+</html>
