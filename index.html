@@ -1,202 +1,152 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101310">
-  <title>Loop | Your world. Your loop.</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loop - Your world. Your loop.</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="layout">
+  <div class="app">
     <aside class="sidebar">
-      <a class="logo" href="#" data-page="home">loop<span>.</span></a>
+      <a class="brand" href="#" data-page="home">loop<span>.</span></a>
+      <p class="tagline">Your world. Your loop.</p>
 
       <nav>
-        <button data-page="home">⌂ <span>Home</span></button>
-        <button data-page="explore">⌕ <span>Explore</span></button>
-        <button data-page="following">♡ <span>Following</span></button>
-        <button data-page="saved">▣ <span>Saved</span></button>
-        <button data-page="notifications">♧ <span>Notifications</span></button>
-        <button data-page="profile">◎ <span>Profile</span></button>
-        <button data-page="admin" id="adminNav" hidden>⚙ <span>Admin</span></button>
+        <button data-page="home" class="nav-btn active">⌂ <span>Home</span></button>
+        <button data-page="explore" class="nav-btn">⌕ <span>Explore</span></button>
+        <button data-page="bots" class="nav-btn">✳ <span>Loop Bots</span></button>
+        <button data-page="saved" class="nav-btn">▣ <span>Saved</span></button>
+        <button data-page="notifications" class="nav-btn">♧ <span>Notifications</span></button>
+        <button data-page="profile" class="nav-btn">◉ <span>My Profile</span></button>
+        <button data-page="admin" class="nav-btn admin-nav hidden" id="adminNav">⚙ <span>Admin Panel</span></button>
       </nav>
 
       <div class="sidebar-bottom">
-        <button data-page="settings">⚙ <span>Settings</span></button>
-        <button id="accountButton">Sign in</button>
+        <div id="sidebarAccount" class="sidebar-account"></div>
+        <button id="logoutBtn" class="secondary-btn">Log out</button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <a class="mobile-logo" href="#" data-page="home">loop<span>.</span></a>
-        <input id="searchInput" type="search" placeholder="Search posts and people...">
-        <button id="topAccountButton">Sign in</button>
+        <div>
+          <h1 id="pageTitle">Home</h1>
+          <p id="pageSubtitle">See what's happening on Loop.</p>
+        </div>
+        <button id="topProfileBtn" class="avatar small-avatar">?</button>
       </header>
 
-      <section class="page" id="page-home">
-        <h1>Home</h1>
-        <p class="muted">Your world. Your loop.</p>
-
-        <div class="composer">
-          <textarea id="postText" maxlength="1000" placeholder="What's happening?"></textarea>
-          <div class="composer-bottom">
-            <label class="upload-label">＋ Add photo
-              <input id="postImage" type="file" accept="image/*" hidden>
-            </label>
-            <button class="primary" id="publishButton">Post</button>
-          </div>
-          <p id="imageName" class="muted small"></p>
+      <section id="loginScreen" class="login-screen hidden">
+        <div class="login-card">
+          <div class="brand login-brand">loop<span>.</span></div>
+          <h1>Your world. Your loop.</h1>
+          <p>Create a local account or continue with the official account.</p>
+          <label for="usernameInput">Username</label>
+          <input id="usernameInput" maxlength="20" placeholder="Choose a username">
+          <button id="createAccountBtn" class="primary-btn">Create / Continue</button>
+          <div class="login-divider">OR</div>
+          <button id="adminLoginBtn" class="secondary-btn">Continue as @loop</button>
+          <p class="small-note">Demo accounts are stored only in this browser.</p>
         </div>
-
-        <div id="homeFeed"></div>
       </section>
 
-      <section class="page" id="page-explore" hidden>
-        <h1>Explore</h1>
-        <p class="muted">Discover posts from around Loop.</p>
+      <section id="homePage" class="page">
+        <div class="composer card">
+          <div class="composer-row">
+            <div id="composerAvatar" class="avatar">?</div>
+            <textarea id="postInput" maxlength="500" placeholder="What's happening?"></textarea>
+          </div>
+          <div class="composer-footer">
+            <span>Share something with your loop.</span>
+            <button id="publishBtn" class="primary-btn">Post</button>
+          </div>
+        </div>
+        <div id="feed"></div>
+      </section>
+
+      <section id="explorePage" class="page hidden">
+        <div class="card">
+          <input id="searchInput" class="search-input" placeholder="Search posts and usernames...">
+        </div>
         <div id="exploreFeed"></div>
       </section>
 
-      <section class="page" id="page-following" hidden>
-        <h1>Following</h1>
-        <div id="followingFeed"></div>
+      <section id="botsPage" class="page hidden">
+        <div class="bots-intro card">
+          <div>
+            <h2>Meet the Loop Bots</h2>
+            <p>Chat with automated accounts. They can respond to your messages and react to posts.</p>
+          </div>
+          <span class="bot-label">AUTOMATED</span>
+        </div>
+        <div class="bots-layout">
+          <div class="bot-list card">
+            <button class="bot-choice" data-bot="byte">
+              <span class="avatar bot-avatar">B</span>
+              <span><strong>Byte</strong><small>BOT · Available</small></span>
+            </button>
+            <button class="bot-choice" data-bot="zara">
+              <span class="avatar bot-avatar">Z</span>
+              <span><strong>Zara</strong><small>BOT · Available</small></span>
+            </button>
+            <button class="bot-choice" data-bot="glitch">
+              <span class="avatar bot-avatar">G</span>
+              <span><strong>Glitch</strong><small>BOT · Available</small></span>
+            </button>
+          </div>
+
+          <div class="chat card">
+            <div class="chat-header">
+              <div>
+                <strong id="chatBotName">Choose a bot</strong>
+                <small id="chatBotStatus">BOT ACCOUNT</small>
+              </div>
+              <span class="online-dot"></span>
+            </div>
+            <div id="chatMessages" class="chat-messages">
+              <p class="empty-state">Choose a bot to start chatting.</p>
+            </div>
+            <form id="chatForm" class="chat-form">
+              <input id="chatInput" maxlength="500" placeholder="Write a message..." autocomplete="off" disabled>
+              <button class="primary-btn" type="submit" id="chatSend" disabled>Send</button>
+            </form>
+          </div>
+        </div>
+        <p class="small-note">Bots are scripted simulations, not live AI or real people.</p>
       </section>
 
-      <section class="page" id="page-saved" hidden>
-        <h1>Saved posts</h1>
+      <section id="savedPage" class="page hidden">
         <div id="savedFeed"></div>
       </section>
 
-      <section class="page" id="page-notifications" hidden>
-        <h1>Notifications</h1>
-        <div id="notificationList"></div>
+      <section id="notificationsPage" class="page hidden">
+        <div id="notificationsList" class="card"></div>
       </section>
 
-      <section class="page" id="page-profile" hidden>
+      <section id="profilePage" class="page hidden">
         <div id="profileContent"></div>
       </section>
 
-      <section class="page" id="page-settings" hidden>
-        <h1>Settings</h1>
-        <div class="panel">
-          <h3>Account</h3>
-          <button id="settingsEdit">Edit profile</button>
-          <button id="settingsSwitch">Switch profile</button>
-          <button id="exportButton">Export backup</button>
-          <label class="upload-label">Import backup
-            <input id="importInput" type="file" accept=".json" hidden>
-          </label>
-          <button id="logoutButton" class="danger">Log out</button>
+      <section id="adminPage" class="page hidden">
+        <div class="card">
+          <h2>Loop Administration</h2>
+          <p class="muted">Local demo controls. These are not secure public moderation tools.</p>
+          <div id="adminStats" class="stats"></div>
         </div>
-        <div class="panel">
-          <h3>About Loop</h3>
-          <p class="muted">Loop 1.0</p>
-          <p class="muted">Your world. Your loop.</p>
-        </div>
-      </section>
-
-      <section class="page" id="page-admin" hidden>
-        <h1>Admin Dashboard</h1>
-        <p class="muted">Manage this local Loop demo.</p>
-
-        <div class="stats">
-          <div class="stat"><strong id="userCount">0</strong><span>Users</span></div>
-          <div class="stat"><strong id="postCount">0</strong><span>Posts</span></div>
-          <div class="stat"><strong id="reportCount">0</strong><span>Reports</span></div>
-        </div>
-
-        <div class="panel">
-          <h2>Users</h2>
+        <div class="card">
+          <h3>Accounts</h3>
           <div id="adminUsers"></div>
         </div>
-
-        <div class="panel">
-          <h2>Reported posts</h2>
-          <div id="adminReports"></div>
+        <div class="card">
+          <h3>Recent posts</h3>
+          <div id="adminPosts"></div>
         </div>
       </section>
     </main>
   </div>
 
-  <nav class="mobile-nav">
-    <button data-page="home">⌂</button>
-    <button data-page="explore">⌕</button>
-    <button data-page="following">♡</button>
-    <button data-page="notifications">♧</button>
-    <button data-page="profile">◎</button>
-  </nav>
-
-  <div class="modal" id="authModal">
-    <div class="modal-card">
-      <button class="close" data-close="authModal">×</button>
-      <h2>Welcome to Loop</h2>
-      <p class="muted">Create a local profile or switch accounts.</p>
-      <label>Username</label>
-      <input id="usernameInput" maxlength="20" placeholder="e.g. notpoki13">
-      <label>Display name</label>
-      <input id="displayInput" maxlength="40" placeholder="Your display name">
-      <button id="createAccount" class="primary full">Create / Switch account</button>
-      <div class="divider"></div>
-      <button id="adminLogin" class="full">Continue as @loop Admin</button>
-      <p class="small muted">No password is used in this local demo.</p>
-    </div>
-  </div>
-
-  <div class="modal" id="editModal">
-    <div class="modal-card">
-      <button class="close" data-close="editModal">×</button>
-      <h2>Edit profile</h2>
-      <label>Display name</label>
-      <input id="editDisplay" maxlength="40">
-      <label>Bio</label>
-      <textarea id="editBio" maxlength="160"></textarea>
-      <button id="saveProfile" class="primary full">Save changes</button>
-    </div>
-  </div>
-
-  <div class="modal" id="commentsModal">
-    <div class="modal-card">
-      <button class="close" data-close="commentsModal">×</button>
-      <h2>Comments</h2>
-      <div id="commentList"></div>
-      <input id="commentInput" maxlength="300" placeholder="Write a comment...">
-      <button id="sendComment" class="primary full">Send comment</button>
-    </div>
-  </div>
-
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast hidden"></div>
   <script src="script.js"></script>
-  <button id="loopBotsButton" class="loop-bots-button">
-  Bots
-</button>
-
-<div id="loopBotsPanel" class="loop-bots-panel hidden">
-  <div class="loop-bots-header">
-    <div>
-      <h2>Loop Bots</h2>
-      <small>Automated accounts</small>
-    </div>
-    <button id="loopBotsClose">×</button>
-  </div>
-
-  <div class="loop-bots-list" id="loopBotsList">
-    <button data-bot="byte">Byte <span>BOT</span></button>
-    <button data-bot="zara">Zara <span>BOT</span></button>
-    <button data-bot="glitch">Glitch <span>BOT</span></button>
-  </div>
-
-  <div id="loopBotChat" class="loop-bot-chat">
-    <div id="loopBotMessages">
-      <p class="bot-empty">Choose a bot to start chatting.</p>
-    </div>
-    <form id="loopBotForm">
-      <input id="loopBotInput" placeholder="Message the bot..." autocomplete="off">
-      <button type="submit">Send</button>
-    </form>
-  </div>
-</div>
 </body>
 </html>
